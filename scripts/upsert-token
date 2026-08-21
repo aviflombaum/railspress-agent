@@ -1,0 +1,51 @@
+#!/usr/bin/env sh
+set -e
+
+TOKEN_FILE="${RAILSPRESS_TOKEN_FILE:-$HOME/.railspress_token}"
+
+usage() {
+  echo "Usage: upsert-token RAILSPRESS_SITE_TOKEN rp_..." >&2
+}
+
+if [ "$#" -ne 2 ]; then
+  usage
+  exit 1
+fi
+
+TOKEN_NAME="$1"
+TOKEN_VALUE="$2"
+
+case "$TOKEN_NAME" in
+  RAILSPRESS_*_TOKEN) ;;
+  *)
+    echo "Token variable must match RAILSPRESS_*_TOKEN: $TOKEN_NAME" >&2
+    exit 1
+    ;;
+esac
+
+case "$TOKEN_NAME" in
+  *[!ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_]*)
+    echo "Token variable contains unsupported characters: $TOKEN_NAME" >&2
+    exit 1
+    ;;
+esac
+
+case "$TOKEN_VALUE" in
+  rp_*) ;;
+  *)
+    echo "Refusing to persist a non-API-key token. Expected value beginning with rp_." >&2
+    exit 1
+    ;;
+esac
+
+mkdir -p "$(dirname -- "$TOKEN_FILE")"
+touch "$TOKEN_FILE"
+chmod 600 "$TOKEN_FILE"
+
+TMP_FILE="${TOKEN_FILE}.$$"
+grep -v "^${TOKEN_NAME}=" "$TOKEN_FILE" > "$TMP_FILE" || true
+printf '%s=%s\n' "$TOKEN_NAME" "$TOKEN_VALUE" >> "$TMP_FILE"
+mv "$TMP_FILE" "$TOKEN_FILE"
+chmod 600 "$TOKEN_FILE"
+
+echo "Updated $TOKEN_NAME in $TOKEN_FILE"
