@@ -1,0 +1,9 @@
+{
+  "data": {
+    "id": 55,
+    "status": "pending",
+    "filename": "posts.zip",
+    "status_url": "/railspress/api/v1/posts/imports/55"
+  }
+}
+

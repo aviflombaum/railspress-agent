@@ -1,0 +1,76 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+
+def abort_install(message)
+  warn message
+  exit 1
+end
+
+def resolved_path(path)
+  unresolved = []
+  current = File.expand_path(path)
+
+  until File.exist?(current) || File.symlink?(current)
+    parent = File.dirname(current)
+    break if parent == current
+
+    unresolved.unshift(File.basename(current))
+    current = parent
+  end
+
+  base = File.realpath(current)
+  File.join(base, *unresolved)
+rescue SystemCallError
+  File.expand_path(path)
+end
+
+abort_install("usage: install-skill LABEL CHECKOUT_ROOT SOURCE TARGET") unless ARGV.length == 4
+
+label, checkout_argument, source_argument, target_argument = ARGV
+checkout = File.realpath(checkout_argument)
+source = File.realpath(source_argument)
+target = File.expand_path(target_argument)
+abort_install("Skill source is outside this checkout: #{source}") unless source.start_with?(checkout + File::SEPARATOR)
+
+parent = File.dirname(target)
+begin
+  FileUtils.mkdir_p(parent)
+rescue SystemCallError => e
+  abort_install("Cannot create skill directory #{parent}: #{e.message}")
+end
+
+def resolve_existing_install(label, source, target)
+  if File.symlink?(target)
+    existing_text = File.readlink(target)
+    existing_path = resolved_path(File.expand_path(existing_text, File.dirname(target)))
+    if existing_path == source
+      puts "RailsPress #{label} skill is already installed: #{target} -> #{source}"
+      exit 0
+    end
+
+    abort_install("Refusing to replace existing symlink: #{target} -> #{existing_text}\nMove it aside, then re-run this installer.")
+  end
+
+  if File.exist?(target)
+    abort_install("Refusing to replace existing non-symlink: #{target}\nMove it aside, then re-run this installer.")
+  end
+
+  abort_install("The install target changed while it was being inspected: #{target}\nRe-run the installer; no existing target was replaced.")
+rescue SystemCallError => e
+  abort_install("Cannot safely inspect existing install target #{target}: #{e.message}")
+end
+
+begin
+  # symlink(2) fails with EEXIST and therefore cannot overwrite a target that
+  # appears after the checks above. A temporary symlink followed by rename(2)
+  # would silently replace that target on POSIX systems.
+  File.symlink(source, target)
+rescue Errno::EEXIST
+  resolve_existing_install(label, source, target)
+rescue SystemCallError => e
+  abort_install("Cannot install RailsPress #{label} skill at #{target}: #{e.message}")
+end
+
+puts "Installed RailsPress #{label} skill: #{target} -> #{source}"

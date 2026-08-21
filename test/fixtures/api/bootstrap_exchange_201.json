@@ -1,0 +1,11 @@
+{
+  "data": {
+    "api_key": {
+      "id": 43,
+      "name": "Agent fixture",
+      "token": "__RUNTIME_API_TOKEN__",
+      "status": "active"
+    }
+  }
+}
+

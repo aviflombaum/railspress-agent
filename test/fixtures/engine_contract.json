@@ -1,0 +1,6 @@
+{
+  "version": "1.4.5",
+  "commit": "fb637571bd3a17d937c229d4ffa6fe752b92cc98",
+  "required_prime_capabilities": ["posts", "post_imports", "post_media", "taxonomies"],
+  "required_prime_endpoints": ["prime", "posts", "post_imports", "post_assets", "post_gallery_images", "categories", "tags"]
+}

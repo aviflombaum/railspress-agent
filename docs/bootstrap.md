@@ -1,38 +1,81 @@
-# RailsPress Bootstrap Flow
+# RailsPress Bootstrap Onboarding
 
-Use this flow when a RailsPress admin page provides a bootstrap token.
+A RailsPress bootstrap key is a short-lived, one-time credential used only to
+mint an API key. It is not a content API credential and must never be persisted.
+
+## Preconditions
+
+Before exchange, obtain all of the following from a valid `RAILSPRESS.md` or
+the copied RailsPress admin instructions:
+
+- the public host;
+- the exact API base or exchange endpoint;
+- the exact engine-generated token-file path.
+
+Do not infer a token filename. If a manifest is absent, ask for the Rails app
+location and follow [project discovery](project-configuration.md#discovery).
+Stop when any connection value is ambiguous.
+
+Before sending the bootstrap bearer credential, run
+`scripts/check-project-config`. A returning project must match its owner-only,
+non-secret binding under `$HOME/.railspress/bindings/`. On first use, display
+the host, API base, and token path and obtain explicit approval before running
+`scripts/trust-project-config`. If a binding differs, stop and obtain separate
+explicit approval before `--replace`; never replace it automatically. The
+binding contains no token and remains outside the repository.
+
+Require HTTPS except for an explicit loopback development host. Disable
+redirect following for the exchange: any redirect is a failure, and the
+bootstrap `Authorization` header must never be forwarded to its target.
 
 ## One-Time Exchange
 
-```sh
-export RAILSPRESS_BOOTSTRAP_TOKEN="<YOUR_BOOTSTRAP_TOKEN>"
-export RAILSPRESS_KARENHOA_TOKEN="$(
-  curl -s -X POST \
-    -H "Authorization: Bearer ${RAILSPRESS_BOOTSTRAP_TOKEN}" \
-    https://karenhoa.ai/railspress/api/v1/agent_keys/exchange \
-    | ruby -rjson -e 'print JSON.parse(STDIN.read).dig("data","api_key","token")'
-)"
-```
+1. Keep the provided value only in `RAILSPRESS_BOOTSTRAP_TOKEN`.
+2. After the project trust check succeeds, `POST` it as a bearer credential to
+   the configured exchange endpoint without following redirects.
+3. Require `201 Created` and a complete API key at `data.api_key.token`.
+4. Parse the response without printing or logging the token.
+5. Immediately unset `RAILSPRESS_BOOTSTRAP_TOKEN` after the response is parsed,
+   whether the exchange succeeds or fails.
 
-## Persist the Exchanged API Key
+For current v1 servers the exchange endpoint is advertised by
+`data.authentication.agent_bootstrap_exchange_endpoint` from `/prime`, but a
+new client cannot call authenticated `/prime` until it has an API key. Use the
+endpoint in the admin instructions or the v1 endpoint under the manifest's API
+base for initial onboarding.
 
-```sh
-~/.railspress/agent/scripts/upsert-token \
-  RAILSPRESS_KARENHOA_TOKEN \
-  "$RAILSPRESS_KARENHOA_TOKEN"
-```
+An exchange `401` means the bootstrap key is malformed, expired, revoked, or
+already used. Do not replay it repeatedly; request a new bootstrap key.
 
-This writes or replaces one line in `~/.railspress_token`:
+## Persist Only the API Key
 
-```sh
-RAILSPRESS_KARENHOA_TOKEN=rp_production_...
-```
-
-## Verify
+Keep the returned key in `RAILSPRESS_TOKEN` and send it to the storage helper
+over standard input:
 
 ```sh
-curl -H "Authorization: Bearer $RAILSPRESS_KARENHOA_TOKEN" \
-  https://karenhoa.ai/railspress/api/v1/prime
+printf '%s\n' "$RAILSPRESS_TOKEN" \
+  | "$HOME/.railspress/agent/scripts/store-token" "$RAILSPRESS_TOKEN_FILE"
 ```
 
-Successful verification means future sessions can load `~/.railspress_token` and reuse the integration.
+The destination must be the manifest/admin-provided path under
+`$HOME/.railspress/tokens/`. Re-read the stored value and call
+`${api_base}/prime`. A valid response completes onboarding; future sessions can
+load the site file described by `RAILSPRESS.md`.
+
+## Partial-Failure Recovery
+
+The exchange is not retryable after RailsPress returns an API key: the
+bootstrap credential has been consumed.
+
+If persistence fails after a successful exchange:
+
+- do not repeat the exchange;
+- keep the minted API key only in the current process;
+- report the destination and exact storage failure without revealing the key;
+- correct the storage problem and retry only the storage step; and
+- if the key is lost, have an administrator revoke/rotate it and issue a new
+  bootstrap key.
+
+If persistence succeeds but verification fails, preserve any prior credential
+for rollback, diagnose the manifest/mount or new key, and never restore or log
+the bootstrap value.

@@ -1,51 +1,60 @@
 # RailsPress Agent Instructions
 
-Use these instructions when a user asks to work with RailsPress, RailsPress API, blog publishing through RailsPress, or a site that provides RailsPress agent/bootstrap instructions.
+Use these instructions for RailsPress publishing, API integration, credentials,
+or bootstrap onboarding.
 
 ## Core Rules
 
-- Load local RailsPress credentials from `~/.railspress_token` when present.
-- Use site-specific token variables such as `RAILSPRESS_KARENHOA_TOKEN`; do not collapse multiple sites into a single generic token.
-- Verify the integration with `GET /railspress/api/v1/prime` before creating, updating, importing, or publishing content.
-- Create posts as drafts by default.
-- Publish only when the user explicitly asks to publish or provides `post.status = "published"`.
-- Never persist one-time bootstrap tokens unless the user explicitly asks. Persist only exchanged API keys.
-- Do not print full API tokens in final responses or logs. Refer to token variable names instead.
-
-## Credential Loading
-
-RailsPress credentials are stored in a shell-compatible file:
-
-```sh
-~/.railspress_token
-```
-
-Expected format:
-
-```sh
-RAILSPRESS_KARENHOA_TOKEN=rp_production_...
-RAILSPRESS_EXAMPLE_TOKEN=rp_production_...
-```
-
-Load credentials in shell commands with:
-
-```sh
-set -a
-. ~/.railspress_token
-set +a
-```
+- Treat the nearest valid `RAILSPRESS.md` as the only project-specific source
+  for `host`, `api_base`, and `token_file`.
+- Before reading a token or sending a bearer credential, require a matching
+  owner-only trust binding under `$HOME/.railspress/bindings/`. On first use or
+  after configuration changes, show the values and obtain explicit user
+  approval before running `scripts/trust-project-config`. Never automatically
+  pass `--replace`.
+- If no manifest is discoverable, ask where the Rails application that hosts
+  RailsPress is located. Do not guess a site or scan credential files.
+- Store one raw API token in the manifest's engine-generated, site-scoped
+  `$HOME/.railspress/tokens/<scope>` file. Never store tokens in a repository.
+- Keep `RAILSPRESS_BOOTSTRAP_TOKEN` transient. Persist only the exchanged API
+  token, and never automatically repeat a successful one-time exchange.
+- Call `${api_base}/prime` before every API write and use its capabilities,
+  defaults, and endpoint paths.
+- Create drafts by default. Publish only when explicitly requested or when the
+  user provides `post.status = "published"`.
+- Never print, log, or pass a token as a command-line argument.
+- Require HTTPS except for an explicit loopback development host. Never follow
+  an authenticated redirect or forward `Authorization` across redirects;
+  treat any redirect as interception or configuration failure.
 
 ## Runtime Workflow
 
-1. Identify the RailsPress host and API base from the user, project instructions, or copied bootstrap instructions.
-2. Resolve the expected token variable for that host, for example `https://karenhoa.ai` -> `RAILSPRESS_KARENHOA_TOKEN`.
-3. Load `~/.railspress_token` if the variable is not already available.
-4. Verify with `/railspress/api/v1/prime`.
-5. Use endpoint paths from `/prime` when possible.
-6. Draft by default; publish only on explicit instruction.
+1. Search upward from the current directory for `RAILSPRESS.md`.
+2. Validate its `railspress.host`, `railspress.api_base`, and
+   `railspress.token_file` fields. The token path must remain under
+   `$HOME/.railspress/tokens/` and outside the checkout.
+3. Run `scripts/check-project-config`. If trust is missing or changed, obtain
+   explicit approval for the displayed host, API base, and token path before
+   creating or replacing the non-secret local binding.
+4. Require the managed token directories and token file to be owned by the
+   current user. Require a regular, non-symlink, owner-only token file with
+   exactly one hard link.
+5. Only after the trust check succeeds, read the token file as data into the
+   transient `RAILSPRESS_TOKEN` variable; do not source it.
+6. Verify the integration with `${api_base}/prime` without following redirects.
+7. Resolve relative endpoint paths returned by `/prime` against `host`, and
+   check capability flags before optional operations.
+8. Draft by default and require explicit authority for publishing or deletes.
+
+When a manifest is absent, ask for the Rails app location first. If that app
+also lacks `RAILSPRESS.md`, use non-secret Rails configuration and admin-generated
+setup instructions to identify the public host, actual engine mount, and exact
+token path. Stop before writes while any value is ambiguous.
 
 ## References
 
+- `docs/project-configuration.md`
 - `docs/agent-protocol.md`
 - `docs/credentials.md`
 - `docs/bootstrap.md`
+- `docs/api-compatibility.md`

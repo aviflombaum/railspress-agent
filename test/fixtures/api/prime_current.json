@@ -1,0 +1,61 @@
+{
+  "data": {
+    "service": "Railspress API",
+    "version": "v1",
+    "authentication": {
+      "type": "bearer",
+      "token_types": ["api_key", "agent_bootstrap_key"],
+      "agent_bootstrap_exchange_endpoint": "/custom/railspress/api/v1/agent_keys/exchange"
+    },
+    "defaults": {
+      "post_status": "draft",
+      "publish_with_explicit_status": true
+    },
+    "capabilities": {
+      "posts": {
+        "list": true,
+        "read": true,
+        "create": true,
+        "update": true,
+        "delete": true,
+        "rich_text_html": true,
+        "content_formats": ["html", "markdown", "plain", "auto"],
+        "read_content_format": "html",
+        "default_status": "draft",
+        "publish_supported": true
+      },
+      "post_imports": {
+        "create": true,
+        "read": true,
+        "formats": ["md", "markdown", "txt", "zip"]
+      },
+      "post_media": {
+        "inline_images": true,
+        "header_image": true,
+        "gallery_images": true,
+        "focal_points": true,
+        "context_overrides": true
+      },
+      "taxonomies": {"categories": true, "tags": true}
+    },
+    "endpoints": {
+      "prime": "/custom/railspress/api/v1/prime",
+      "posts": "/custom/railspress/api/v1/posts",
+      "post_imports": "/custom/railspress/api/v1/posts/imports",
+      "post_assets": "/custom/railspress/api/v1/post_assets",
+      "post_gallery_images": "/custom/railspress/api/v1/posts/:post_id/gallery_images",
+      "categories": "/custom/railspress/api/v1/categories",
+      "tags": "/custom/railspress/api/v1/tags"
+    },
+    "key": {
+      "id": 42,
+      "name": "Agent fixture",
+      "status": "active",
+      "expires_at": null,
+      "last_used_at": "2026-08-21T12:00:00Z"
+    },
+    "server_time": "2026-08-21T12:00:00Z",
+    "future_additive_field": {"accepted": true}
+  }
+}
+

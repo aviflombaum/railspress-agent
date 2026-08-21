@@ -1,0 +1,19 @@
+{
+  "data": {
+    "id": 123,
+    "title": "Fixture post",
+    "status": "draft",
+    "content": "<div>Canonical HTML</div>",
+    "content_format": "html",
+    "header_image": {
+      "id": 90,
+      "blob_id": 80,
+      "signed_blob_id": "synthetic-signed-blob-placeholder",
+      "filename": "header.png"
+    },
+    "gallery_images": [
+      {"id": 91, "blob_id": 81, "signed_blob_id": "synthetic-gallery-placeholder", "position": 1}
+    ]
+  }
+}
+

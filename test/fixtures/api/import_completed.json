@@ -1,0 +1,9 @@
+{
+  "data": {
+    "id": 55,
+    "status": "completed",
+    "created_post_ids": [123, 124],
+    "error": null
+  }
+}
+

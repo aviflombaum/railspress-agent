@@ -1,0 +1,19 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "json"
+require_relative "lib/project_config"
+
+parsed = RailsPressProjectConfig.parse_start(
+  ARGV,
+  usage: "usage: check-project-config [--start DIR]"
+)
+if parsed.is_a?(RailsPressProjectConfig::Result)
+  puts JSON.generate(parsed.payload)
+  exit parsed.exit_status
+end
+
+start, = parsed
+checked = RailsPressProjectConfig.check_trust(RailsPressProjectConfig.validate(start))
+puts JSON.generate(checked.payload)
+exit checked.exit_status

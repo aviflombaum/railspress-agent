@@ -1,7 +1,7 @@
 ---
 title: "refactor: adopt RAILSPRESS.md and site-scoped token files"
 type: refactor
-status: active
+status: completed
 date: 2026-08-21
 ---
 
@@ -202,12 +202,11 @@ Acceptance checks:
 
 ## Definition of Done
 
-- [ ] `RAILSPRESS.md` contract is documented and templated.
-- [ ] Both skills discover it and ask for the Rails app location only when it is absent.
-- [ ] Installed skills contain no individual site configuration.
-- [ ] All durable API keys use explicit `$HOME/.railspress/tokens/<scope>` files.
-- [ ] Bootstrap tokens are never persisted.
-- [ ] API tokens remain outside repositories and are never logged.
-- [ ] Legacy migration is documented and verification-first.
-- [ ] Credential and discovery tests from the test-suite plan pass.
-
+- [x] `RAILSPRESS.md` contract is documented and templated.
+- [x] Both skills discover it and ask for the Rails app location only when it is absent.
+- [x] Installed skills contain no individual site configuration.
+- [x] All durable API keys use explicit `$HOME/.railspress/tokens/<scope>` files.
+- [x] Bootstrap tokens are never persisted.
+- [x] API tokens remain outside repositories and are never logged.
+- [x] Legacy migration is documented and verification-first.
+- [x] Credential and discovery tests from the test-suite plan pass.

@@ -1,22 +1,12 @@
 #!/usr/bin/env sh
 set -e
 
-ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-SOURCE="$ROOT_DIR/adapters/codex/railspress"
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 SKILLS_DIR="${CODEX_HOME:-$HOME/.codex}/skills"
-TARGET="$SKILLS_DIR/railspress"
 
-mkdir -p "$SKILLS_DIR"
-
-if [ -e "$TARGET" ] || [ -L "$TARGET" ]; then
-  if [ -L "$TARGET" ]; then
-    rm "$TARGET"
-  else
-    echo "Refusing to replace existing non-symlink: $TARGET" >&2
-    echo "Move it aside, then re-run this installer." >&2
-    exit 1
-  fi
-fi
-
-ln -s "$SOURCE" "$TARGET"
-echo "Installed RailsPress Codex skill: $TARGET -> $SOURCE"
+exec "$SCRIPT_DIR/install-skill" \
+  "Codex" \
+  "$ROOT_DIR" \
+  "$ROOT_DIR/adapters/codex/railspress" \
+  "$SKILLS_DIR/railspress"

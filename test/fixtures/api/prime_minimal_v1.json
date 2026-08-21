@@ -1,0 +1,14 @@
+{
+  "data": {
+    "version": "v1",
+    "defaults": {"post_status": "draft"},
+    "capabilities": {
+      "posts": {"create": true}
+    },
+    "endpoints": {
+      "prime": "/railspress/api/v1/prime",
+      "posts": "/railspress/api/v1/posts"
+    }
+  }
+}
+

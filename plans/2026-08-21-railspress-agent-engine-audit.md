@@ -1,10 +1,10 @@
 ---
 title: "audit: align RailsPress agent kit with RailsPress 1.4.5 and current main"
 type: audit
-status: active
+status: completed
 date: 2026-08-21
 engine_version: 1.4.5
-engine_commit: 07df1e6773bf778953eebaf438bd3d1a5c531161
+engine_commit: fb637571bd3a17d937c229d4ffa6fe752b92cc98
 ---
 
 # RailsPress Agent / Engine Compatibility Audit
@@ -27,7 +27,7 @@ The audit compares the current agent repository with the neighboring engine sour
 
 - Engine: `../railspress-engine/railspress`
 - Reported version: `../railspress-engine/railspress/lib/railspress/version.rb:2` (`1.4.5`)
-- Audited commit: `07df1e6773bf778953eebaf438bd3d1a5c531161`
+- Audited commit: `fb637571bd3a17d937c229d4ffa6fe752b92cc98`
 - Current API change summary: `../railspress-engine/railspress/CHANGELOG.md:8-38`
 - RailsPress 1.4.5 integration changes: `../railspress-engine/railspress/CHANGELOG.md:40-63`
 
@@ -193,7 +193,7 @@ The agent should consume the exact path in `RAILSPRESS.md`, not reimplement this
 
 | Flow | Expected source of config | Credential behavior | Required recovery |
 | --- | --- | --- | --- |
-| Returning project | nearest `RAILSPRESS.md` | read its site token file, call `/prime` | handle status by response class |
+| Returning project | nearest `RAILSPRESS.md` plus matching user-local trust binding | validate binding, then read its site token file and call `/prime` | require explicit approval on first use or binding change; handle API status by response class |
 | No project manifest | user-provided Rails app path | search that root for `RAILSPRESS.md` | if still absent, explain required non-secret fields; do not guess |
 | Direct API key onboarding | manifest + user/admin key | verify shape and site, then persist API key | retain old file until replacement verifies |
 | Bootstrap onboarding | manifest/admin instructions + transient `rpb_...` | exchange once, atomically persist returned `rp_...`, unset bootstrap value, call `/prime` | if persistence fails, do not re-exchange automatically; preserve current-process API token and report recovery |
@@ -215,3 +215,9 @@ This is not an agent-kit implementation item, but it should be tracked separatel
 
 Implementation order should be 1, 2, then 3’s engine-compatibility layer. The fast test harness from plan 3 should be introduced alongside plan 1 so each refactor phase lands with regression coverage.
 
+## Resolution
+
+Completed on 2026-08-21. The agent kit now uses generic project manifests,
+site-scoped token files, explicit user-local origin/token trust bindings,
+capability-driven API guidance, hardened installers, pinned CI dependencies, and
+a layered Minitest suite with an opt-in local-engine bootstrap-to-`/prime` flow.

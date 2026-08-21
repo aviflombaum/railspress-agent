@@ -1,7 +1,7 @@
 ---
 title: "feat: align agent protocol with current RailsPress API capabilities"
 type: feat
-status: active
+status: completed
 date: 2026-08-21
 ---
 
@@ -161,16 +161,16 @@ For each future engine release:
 
 ## Spec-Flow Acceptance Scenarios
 
-- [ ] Returning user with a valid token gets `/prime` and creates a draft without an explicit status.
-- [ ] Explicit publish request sends `published`; an ambiguous “post this” request remains draft.
-- [ ] Markdown input is sent as Markdown only when the capability advertises it.
-- [ ] Markdown/plain reads are described as canonical HTML, not original source.
-- [ ] Inline asset upload uses returned `attachment_html` with an HTML post write.
-- [ ] Gallery operations are skipped when disabled and use attachment IDs for deletion.
-- [ ] Import timeout does not trigger an automatic duplicate-producing retry.
-- [ ] `401`, API-level `404`, feature-level `404`, HTML interception, and `422` lead to different recovery paths.
-- [ ] Custom engine mount works because endpoints come from the manifest and `/prime`.
-- [ ] Older v1 `/prime` without additive media fields still supports baseline post operations.
+- [x] Returning user with a valid token gets `/prime` and creates a draft without an explicit status.
+- [x] Explicit publish request sends `published`; an ambiguous “post this” request remains draft.
+- [x] Markdown input is sent as Markdown only when the capability advertises it.
+- [x] Markdown/plain reads are described as canonical HTML, not original source.
+- [x] Inline asset upload uses returned `attachment_html` with an HTML post write.
+- [x] Gallery operations are skipped when disabled and use attachment IDs for deletion.
+- [x] Import timeout does not trigger an automatic duplicate-producing retry.
+- [x] `401`, API-level `404`, feature-level `404`, HTML interception, and `422` lead to different recovery paths.
+- [x] Custom engine mount works because endpoints come from the manifest and `/prime`.
+- [x] Older v1 `/prime` without additive media fields still supports baseline post operations.
 
 ## Out of Scope
 
@@ -182,10 +182,9 @@ For each future engine release:
 
 ## Definition of Done
 
-- [ ] Agent protocol covers all current `/prime` capabilities and endpoint keys.
-- [ ] Content-format, inline-asset, gallery, and import semantics match engine request specs.
-- [ ] Error handling distinguishes authentication, mount, capability, validation, and unknown-outcome cases.
-- [ ] Installed skills remain generic and compact.
-- [ ] Compatibility metadata names RailsPress 1.4.5 and the audited engine commit.
-- [ ] Contract tests detect removal or renaming of required v1 fields.
-
+- [x] Agent protocol covers all current `/prime` capabilities and endpoint keys.
+- [x] Content-format, inline-asset, gallery, and import semantics match engine request specs.
+- [x] Error handling distinguishes authentication, mount, capability, validation, and unknown-outcome cases.
+- [x] Installed skills remain generic and compact.
+- [x] Compatibility metadata names RailsPress 1.4.5 and the audited engine commit.
+- [x] Contract tests detect removal or renaming of required v1 fields.

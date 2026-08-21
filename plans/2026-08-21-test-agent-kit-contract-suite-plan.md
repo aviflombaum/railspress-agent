@@ -1,7 +1,7 @@
 ---
 title: "test: add a layered contract suite for the RailsPress agent kit"
 type: test
-status: active
+status: completed
 date: 2026-08-21
 ---
 
@@ -267,11 +267,10 @@ Quality gate: fast CI is deterministic; the moving engine branch never silently 
 
 ## Definition of Done
 
-- [ ] `bundle exec rake test:fast` covers manifests, credential writes, installers, skills, docs, and hygiene.
-- [ ] Tests use temporary homes and cannot alter real credentials or installed skills.
-- [ ] No token-shaped value can appear unredacted in failure output.
-- [ ] CI runs fast tests, shell lint, docs checks, and hygiene checks.
-- [ ] Engine version/SHA are recorded and contract drift is reviewable.
-- [ ] Optional local-engine tests exercise bootstrap exchange through `/prime` without contacting production.
-- [ ] A documented release checklist requires the full suite before publishing the agent kit.
-
+- [x] `bundle exec rake test:fast` covers manifests, credential writes, installers, skills, docs, and hygiene.
+- [x] Tests use temporary homes and cannot alter real credentials or installed skills.
+- [x] No token-shaped value can appear unredacted in failure output.
+- [x] CI runs fast tests, shell lint, docs checks, and hygiene checks.
+- [x] Engine version/SHA are recorded and contract drift is reviewable.
+- [x] Optional local-engine tests exercise bootstrap exchange through `/prime` without contacting production.
+- [x] A documented release checklist requires the full suite before publishing the agent kit.

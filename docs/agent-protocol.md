@@ -1,87 +1,154 @@
 # RailsPress Agent Protocol
 
-This protocol is the canonical behavior for agents using RailsPress.
+This is the canonical runtime behavior for agents using RailsPress. Stable
+safety rules live here; the server's `/prime` response supplies current
+capabilities and mounted endpoint paths.
 
-## What RailsPress Is
+## 1. Discover Project Configuration
 
-RailsPress is a Rails engine for managing and publishing blog content. Host applications mount the engine and can expose a bearer-token API under:
+Find and validate the nearest `RAILSPRESS.md` as described in
+[Project configuration](project-configuration.md). If none is available, ask
+where the Rails application that hosts RailsPress is located. Never guess a
+host, infer a token filename, scan arbitrary credentials, or write a manifest
+without authorization.
+
+Run `scripts/check-project-config` before reading any credential. It requires
+an owner-only, non-secret binding under `$HOME/.railspress/bindings/` that pins
+the token path to the normalized host and API base. On first use, show those
+values and obtain explicit approval before running `scripts/trust-project-config`.
+On a mismatch, stop; never automatically invoke `--replace`. A changed binding
+may be approved and replaced only through a separate explicit user decision.
+
+Only after the trust check succeeds, read the manifest's site-scoped token file as data into the transient
+`RAILSPRESS_TOKEN` variable. Keep all API and bootstrap tokens outside the
+repository and out of logs, command arguments, and responses.
+
+Require HTTPS except for an explicit loopback development host. Disable
+automatic redirects on every authenticated request. A redirect is an
+interception or configuration failure: never resend or forward `Authorization`
+to its target, including a same-origin target.
+
+## 2. Prime Before Writing
+
+Before creating, updating, importing, publishing, or deleting, call:
 
 ```text
-/railspress/api/v1
+GET ${api_base}/prime
 ```
 
-The API supports a handshake endpoint:
+using bearer authentication. Require a JSON success response with
+`data.version`. HTML, a redirect, or a login page is not API success even when
+the HTTP status is `200`. Do not follow a redirect to discover what lies behind
+it.
 
-```text
-GET /railspress/api/v1/prime
-```
+For `v1`:
 
-Agents should treat `/prime` as the source of truth for capabilities and endpoint paths.
+- read `data.defaults.post_status` and
+  `data.defaults.publish_with_explicit_status`;
+- inspect `data.capabilities` before optional operations;
+- use `data.endpoints` exactly as returned, resolving relative paths against
+  the manifest `host`;
+- inspect `data.key.status` and `expires_at`; `last_used_at` does not prove
+  future validity; and
+- keep the response in memory rather than persisting integration metadata that
+  can become stale.
 
-## First Action
+Missing additive fields on an older v1 server do not invalidate baseline post
+operations. Use the documented v1 baseline and treat absent optional
+capabilities as unavailable. Stop if the version is incompatible.
 
-Before any write operation:
+## 3. Apply Content Safety
 
-```sh
-curl -H "Authorization: Bearer $RAILSPRESS_SITE_TOKEN" \
-  "$RAILSPRESS_API_BASE/prime"
-```
+Post creation defaults to `draft`. Omit `post.status` unless the user explicitly
+asks to publish. Only an explicit request or explicit
+`post.status = "published"` authorizes publishing; an ambiguous request such as
+“post this” remains a draft.
 
-Replace `RAILSPRESS_SITE_TOKEN` with the site-specific token variable, for example `RAILSPRESS_KARENHOA_TOKEN`.
+Require explicit user authority before deleting posts, categories, tags,
+header images, gallery attachments, or context overrides unless the active
+request already clearly authorizes that deletion.
 
-The `/prime` response may include:
+## 4. Choose a Content Format
 
-- service identity and API version
-- authentication model
-- default post behavior
-- capabilities
-- endpoint paths
-- current API key metadata
-- server time
+Check `capabilities.posts.content_formats`, then send an explicit
+`post.content_format` when the source format matters:
 
-## Content Safety
-
-Draft is the default behavior. When creating a post, omit `post.status` unless the user explicitly asks to publish:
-
-```sh
-curl -X POST \
-  -H "Authorization: Bearer $RAILSPRESS_KARENHOA_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"post":{"title":"Agent draft","content":"<p>Hello</p>"}}' \
-  https://karenhoa.ai/railspress/api/v1/posts
-```
-
-Publish only when explicitly requested:
-
-```json
-{
-  "post": {
-    "status": "published",
-    "published_at": "2026-04-29T12:00:00Z"
-  }
-}
-```
-
-## Missing or Invalid Credentials
-
-If a token variable is missing:
-
-1. Load `~/.railspress_token`.
-2. Re-check the expected variable.
-3. Ask the user for a bootstrap token or direct API key if the variable is still absent.
-
-If `/prime` returns `401`, do not retry content writes. Ask for a fresh key or bootstrap flow.
-
-## Host to Variable Convention
-
-Use `RAILSPRESS_<SITE>_TOKEN`.
-
-Examples:
-
-| Host | Variable |
+| Format | Use |
 | --- | --- |
-| `https://karenhoa.ai` | `RAILSPRESS_KARENHOA_TOKEN` |
-| `https://blog.example.com` | `RAILSPRESS_EXAMPLE_TOKEN` |
-| `https://docs.my-company.com` | `RAILSPRESS_MY_COMPANY_TOKEN` |
+| `html` | Canonical Action Text-compatible HTML and attachment markup. |
+| `markdown` | Render Markdown before assigning sanitized Action Text HTML. |
+| `plain` | Escape literal text while preserving paragraphs and line breaks. |
+| `auto` | Ask RailsPress to detect input; use only when the user wants server detection. |
 
-When uncertain, inspect `~/.railspress_token` for matching `RAILSPRESS_*_TOKEN` entries and verify candidates with `/prime`.
+The JSON field takes precedence over `X-Railspress-Content-Format`; use the
+header only when payload constraints make it useful. Reads always return
+canonical HTML with `content_format: "html"`. Original Markdown or plain text
+is not retained for lossless round-tripping. An unsupported-format `422` is a
+request correction, not an authentication problem.
+
+## 5. Use Capability-Gated Features
+
+### Inline assets
+
+When `capabilities.post_media.inline_images` is true:
+
+1. Use `endpoints.post_assets` to upload one JPEG, PNG, GIF, or WebP as
+   multipart `image`, or resolve an existing `signed_blob_id`.
+2. Take the response's `attachment_html` unchanged.
+3. Insert it into an HTML post body and submit with
+   `post.content_format = "html"`.
+
+Never construct Action Text attachment tags from untrusted SGIDs. Uploads that
+are never embedded remain unattached blobs and rely on the host's cleanup
+policy.
+
+### Header images, galleries, focal points, and contexts
+
+- Require `post_media.header_image` or `gallery_images` before using those
+  surfaces.
+- Require post images plus `post_media.focal_points` or `context_overrides`
+  before the corresponding nested operations.
+- Treat disabled capabilities as intentional `404` responses.
+- Delete a gallery resource by attachment `id`, never `blob_id`.
+- Accept additive signed-blob metadata in responses.
+- Use mounted paths from `/prime` where advertised. Otherwise derive nested v1
+  routes only from the advertised posts relationship, not from a fixed engine
+  mount.
+
+Crop regions use normalized `0..1` numeric `x`, `y`, `width`, and `height`;
+width and height must be positive and the region must remain within the source
+image. Refer to the matching engine API release for complete media payloads.
+
+### Imports
+
+Check `capabilities.post_imports` and its advertised formats. Current v1 accepts
+one `md`, `markdown`, `txt`, or `zip` file/signed blob per request, returns
+`202 Accepted`, and exposes an import resource to poll through `pending`,
+`processing`, `completed`, or `failed`.
+
+Import creation is asynchronous and non-idempotent. A timeout or partial
+failure has an unknown outcome and may already have created posts. Never retry
+automatically; inspect the import and created posts before asking the user to
+authorize another attempt.
+
+### Taxonomies
+
+Check `capabilities.taxonomies.categories` and `.tags`. v1 resource lookup uses
+numeric IDs. Category deletion can return `422` when posts remain attached;
+that is a domain constraint, not a transient error.
+
+## Diagnostics
+
+| Observation | Meaning | Response |
+| --- | --- | --- |
+| JSON `401` from `/prime` | API token is missing, malformed, expired, or revoked | Stop writes and obtain a replacement or run bootstrap onboarding. |
+| JSON `404` from `/prime` | API is disabled or the manifest mount is wrong | Validate the manifest and host configuration. |
+| HTML `200`, redirect, or login page | Outer browser authentication intercepted the API, or the manifest is stale | Do not follow it or forward `Authorization`; diagnose the mount/auth boundary. |
+| JSON `404` from optional media route | Feature is disabled, context is unknown, or resource is missing | Compare `/prime` capability and the target resource. |
+| JSON `422` | Payload, format, attachment, blob, or model validation failed | Correct the request; do not rotate credentials. |
+| Timeout creating an import | Outcome is unknown | Inspect imports and posts before any retry. |
+| Bootstrap exchange `401` | Bootstrap key is invalid, expired, revoked, or used | Do not repeatedly replay it; request a new key. |
+
+When the Rails app location is known and the active request includes setup or
+diagnosis, `bin/rails railspress:doctor` is the canonical read-only integration
+diagnostic. Do not run host-app diagnostics during ordinary publishing.

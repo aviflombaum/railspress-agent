@@ -1,87 +1,97 @@
 ---
 name: railspress
 description: >-
-  Use this skill when working with RailsPress blog publishing, RailsPress API
-  credentials, RailsPress bootstrap tokens, or RailsPress agent setup. It loads
-  durable RailsPress instructions, local token conventions, and safe publishing
-  defaults for Codex sessions.
+  Use this skill for RailsPress publishing, API integration, credentials,
+  bootstrap onboarding, or setup. It discovers project configuration, verifies
+  capabilities, and applies safe draft and credential defaults.
 ---
 
 # RailsPress
 
-Use this skill for RailsPress publishing and API integration work.
+Use this skill for RailsPress publishing and API integration. It is generic:
+never add an individual site's host, token path, or credential to this skill.
 
-## What RailsPress Is
+## Discover Configuration
 
-RailsPress is a Rails engine for managing and publishing blog content. Host applications can expose a bearer-token API under:
+Search upward from the current directory for the nearest `RAILSPRESS.md`. Read
+its YAML frontmatter as data and require:
 
-```text
-/railspress/api/v1
-```
+- `railspress.host`: absolute HTTP(S) public origin/base path;
+- `railspress.api_base`: absolute mounted v1 API root; and
+- `railspress.token_file`: exact admin-generated path beneath
+  `$HOME/.railspress/tokens/` and outside the checkout.
 
-Use `/railspress/api/v1/prime` as the first authenticated handshake. It returns service identity, API version, auth model, defaults, capabilities, endpoint paths, current API key metadata, and server time.
+If no manifest is found, ask: “Where is the Rails application that hosts this
+RailsPress site?” Then check that app for `RAILSPRESS.md`. If it is also absent,
+inspect only non-secret Rails configuration and ask for admin-generated setup
+instructions when needed. Do not guess a host, derive a token filename, scan
+arbitrary token files, or try credentials against multiple sites. Do not create
+a manifest unless the user's request authorizes project changes.
 
-## Credential Convention
+Reject manifests containing token-like values or authorization headers. Expand
+only a leading `$HOME`; never source or evaluate the manifest.
 
-Load local RailsPress credentials from:
+## Load and Verify
 
-```text
-~/.railspress_token
-```
+Run `scripts/check-project-config` before reading the token or sending a bearer
+credential. It requires an owner-only, non-secret trust binding beneath
+`$HOME/.railspress/bindings/` that matches the normalized host, API base, and
+token path. On first use, show those values and obtain explicit user approval
+before running `scripts/trust-project-config`. On a mismatch, stop and explain
+the risk; never automatically pass `--replace`. Replace a changed binding only
+after separate explicit approval.
 
-The file is a shell-compatible env file with one token assignment per RailsPress site:
+Require the managed token directories and token file to be owned by the current
+user. The file must be regular, non-symlink, owner-only, and have exactly one
+hard link. Only after trust succeeds, read its single raw API key as data into transient
+`RAILSPRESS_TOKEN`; never source the file or print, log, or pass the token as a
+command-line argument.
 
-```sh
-RAILSPRESS_KARENHOA_TOKEN=rp_production_...
-RAILSPRESS_EXAMPLE_TOKEN=rp_production_...
-```
+Before every write, call `${api_base}/prime` with bearer authentication. Require
+JSON `data.version`, stop on an incompatible API major, and use returned
+defaults, capabilities, and endpoint paths. Resolve relative endpoints against
+`host`. Treat absent newer fields on v1 as unavailable optional features, not a
+failure of baseline post operations.
 
-Load persisted credentials with:
+Require HTTPS except for an explicit loopback development host. Disable
+automatic redirects for every authenticated request. Treat any redirect as
+interception or configuration failure; never follow it or forward
+`Authorization` to its target, even on the same origin.
 
-```sh
-set -a
-. ~/.railspress_token
-set +a
-```
+## Safe API Behavior
 
-Use site-specific token variables. Do not use a single generic `RAILSPRESS_TOKEN` for durable integrations.
+- Create drafts by default. Publish only on an explicit request or explicit
+  `post.status = "published"`.
+- Require explicit authority for destructive deletes.
+- Prefer explicit `post.content_format`; current formats are HTML, Markdown,
+  plain text, and opt-in server detection. Reads are canonical HTML and do not
+  round-trip original Markdown/plain source.
+- For inline images, check capability, upload through `post_assets`, insert the
+  returned `attachment_html` unchanged, and write the post as HTML.
+- Check feature flags before header image, gallery, focal-point, context,
+  category, or tag operations. Delete gallery images by attachment `id`, not
+  `blob_id`.
+- Imports accept one file/signed blob per request and are non-idempotent. Poll
+  their status; after a timeout or partial failure, inspect results and never
+  retry automatically.
+- Distinguish API `401`, mount/API `404`, optional-feature `404`, HTML/login
+  interception, and validation `422`; do not rotate a credential for a payload
+  error.
 
-## Runtime Workflow
+## Bootstrap Onboarding
 
-1. Identify the RailsPress host and API base from the user, project instructions, or copied bootstrap instructions.
-2. Resolve the expected token variable for that host, for example `https://karenhoa.ai` -> `RAILSPRESS_KARENHOA_TOKEN`.
-3. Load `~/.railspress_token` if the token variable is missing.
-4. Verify with `/railspress/api/v1/prime` before creating, updating, importing, or publishing content.
-5. Use endpoint paths from `/prime` when possible.
-6. Create drafts by default.
-7. Publish only when the user explicitly asks to publish.
+Keep a bootstrap key only in transient `RAILSPRESS_BOOTSTRAP_TOKEN`. Exchange it
+once only after the project trust check succeeds, using the explicit
+admin/manifest connection details and without following redirects. Require
+`201` and a valid `data.api_key.token`, then immediately unset the bootstrap variable.
+Persist only the exchanged API key by piping it over standard input to
+`scripts/store-token` with the explicit manifest token path. Re-read it and
+verify `/prime`.
 
-## Required Behavior
+If exchange succeeds but storage fails, do not exchange again. Retain the API
+key in the current process, report the storage error without the key, and retry
+only storage or have an administrator rotate the minted key.
 
-- Load credentials from `~/.railspress_token` when a RailsPress token variable is missing.
-- Use site-specific variables such as `RAILSPRESS_KARENHOA_TOKEN`.
-- Verify with `/railspress/api/v1/prime` before writing content.
-- Create drafts by default.
-- Publish only when explicitly requested.
-- Do not persist one-time bootstrap tokens by default.
-- Do not print full API token values in final responses.
-
-## Bootstrap Flow
-
-When the user provides a bootstrap token, exchange it once for an API key:
-
-```sh
-export RAILSPRESS_BOOTSTRAP_TOKEN="<YOUR_BOOTSTRAP_TOKEN>"
-export RAILSPRESS_KARENHOA_TOKEN="$(
-  curl -s -X POST \
-    -H "Authorization: Bearer ${RAILSPRESS_BOOTSTRAP_TOKEN}" \
-    https://karenhoa.ai/railspress/api/v1/agent_keys/exchange \
-    | ruby -rjson -e 'print JSON.parse(STDIN.read).dig("data","api_key","token")'
-)"
-```
-
-Persist only the exchanged `rp_...` API key:
-
-```sh
-~/.railspress/agent/scripts/upsert-token RAILSPRESS_KARENHOA_TOKEN "$RAILSPRESS_KARENHOA_TOKEN"
-```
+Canonical details live in `docs/project-configuration.md`,
+`docs/agent-protocol.md`, `docs/credentials.md`, and `docs/bootstrap.md` in the
+RailsPress Agent checkout.
