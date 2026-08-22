@@ -157,7 +157,8 @@ jobs:
           gh release download "v$version" \
             --repo "$GITHUB_REPOSITORY" \
             --dir "$RUNNER_TEMP/public-release"
-          gh release verify-asset "v$version" railspress-agent.tar.gz \
+          gh release verify-asset "v$version" \
+            "$RUNNER_TEMP/public-release/railspress-agent.tar.gz" \
             --repo "$GITHUB_REPOSITORY"
           gh attestation verify "$RUNNER_TEMP/public-release/railspress-agent.tar.gz" \
             --repo "$GITHUB_REPOSITORY" \
