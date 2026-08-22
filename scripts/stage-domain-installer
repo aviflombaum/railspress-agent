@@ -15,12 +15,16 @@ case "$SOURCE_DIR" in
   *) fail "artifact directory must be an absolute path" ;;
 esac
 
-[ -d "$SOURCE_DIR" ] && [ ! -L "$SOURCE_DIR" ] || fail "artifact directory must be a non-symlink directory"
+if [ ! -d "$SOURCE_DIR" ] || [ -L "$SOURCE_DIR" ]; then
+  fail "artifact directory must be a non-symlink directory"
+fi
 
-INSTALLER_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/../deploy/installer" && pwd)
+INSTALLER_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")/../deploy/installer" && pwd)
 PUBLIC_DIR="$INSTALLER_DIR/public"
 if [ -e "$PUBLIC_DIR" ] || [ -L "$PUBLIC_DIR" ]; then
-  [ -d "$PUBLIC_DIR" ] && [ ! -L "$PUBLIC_DIR" ] || fail "Worker public path must be a non-symlink directory"
+  if [ ! -d "$PUBLIC_DIR" ] || [ -L "$PUBLIC_DIR" ]; then
+    fail "Worker public path must be a non-symlink directory"
+  fi
 else
   mkdir "$PUBLIC_DIR"
 fi

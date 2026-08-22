@@ -398,7 +398,9 @@ mkdir -m 700 "$EXTRACTED" || fail "could not create archive staging directory"
 "$ENV_COMMAND" -i PATH="$PATH" LC_ALL=C LANG=C "$TAR" -xzf "$ARCHIVE" -C "$EXTRACTED" ||
   fail "could not extract the verified release archive"
 ENTRYPOINT="$EXTRACTED/$ARCHIVE_ROOT/bin/railspress-agent"
-[ -f "$ENTRYPOINT" ] && [ ! -L "$ENTRYPOINT" ] || fail "verified archive did not contain the packaged CLI"
+if [ ! -f "$ENTRYPOINT" ] || [ -L "$ENTRYPOINT" ]; then
+  fail "verified archive did not contain the packaged CLI"
+fi
 
 set -- "$RUBY" "$ENTRYPOINT" internal-install-archive "$ARCHIVE" \
   --version "$VERSION" --sha256 "$EXPECTED_SHA256" --adapters "$ADAPTERS"
