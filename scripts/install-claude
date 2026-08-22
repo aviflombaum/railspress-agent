@@ -5,6 +5,6 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 
 if [ -f "$ROOT_DIR/release.json" ]; then
-  exec "$ROOT_DIR/bin/railspress-agent" install claude
+  exec "$ROOT_DIR/bin/railspress-agent" install claude "$@"
 fi
-exec "$ROOT_DIR/bin/railspress-agent" install claude --source "$ROOT_DIR"
+exec "$ROOT_DIR/bin/railspress-agent" install claude --source "$ROOT_DIR" "$@"

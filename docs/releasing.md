@@ -10,10 +10,15 @@ Before the first public release:
 1. Make `aviflombaum/railspress-agent` public.
 2. Enable GitHub Immutable Releases.
 3. Protect release tags matching `v*`.
-4. Create a protected `release` environment with required reviewers.
-5. Keep workflow Actions restricted to reviewed, full-SHA pins.
-6. Make the audited RailsPress Engine commit publicly fetchable.
-7. Configure `agents.railspress.org` for TLS and HSTS.
+4. Create protected `release` and `installer-production` environments with
+   required reviewers.
+5. Set `CLOUDFLARE_ACCOUNT_ID` as an `installer-production` environment
+   variable.
+6. Store a purpose-built `CLOUDFLARE_API_TOKEN` as an
+   `installer-production` environment secret. Restrict it to this account's
+   Worker scripts and the `railspress.org` Worker route/custom domain.
+7. Keep workflow Actions restricted to reviewed, full-SHA pins.
+8. Make the audited RailsPress Engine commit publicly fetchable.
 
 The release workflow cannot safely compensate for missing repository-level
 immutability or environment protection.
@@ -51,8 +56,8 @@ and user-data preservation before tagging.
 Create and push a reviewed tag matching `VERSION`:
 
 ```sh
-git tag -s v0.1.0
-git push origin v0.1.0
+git tag -s v0.1.1
+git push origin v0.1.1
 ```
 
 The pinned release workflow then:
@@ -64,7 +69,9 @@ The pinned release workflow then:
 5. creates GitHub artifact attestations;
 6. uploads a complete draft release;
 7. downloads and verifies every draft asset;
-8. publishes the draft without replacing any existing release.
+8. publishes the draft without replacing any existing release;
+9. deploys the exact attested installer to the Cloudflare Worker;
+10. probes the production hostname for byte, header, and failure parity.
 
 The immutable asset set is:
 
@@ -72,6 +79,8 @@ The immutable asset set is:
 railspress-agent.tar.gz
 SHA256SUMS
 release.json
+install.sh
+install.sh.sha256
 ```
 
 Never upload a rebuilt artifact during a downstream job. Every job must consume
@@ -82,12 +91,12 @@ the artifact produced by the unprivileged build job.
 Verify the published release and archive:
 
 ```sh
-gh release verify v0.1.0 \
+gh release verify v0.1.1 \
   --repo aviflombaum/railspress-agent
-gh release download v0.1.0 \
+gh release download v0.1.1 \
   --repo aviflombaum/railspress-agent \
   --pattern railspress-agent.tar.gz
-gh release verify-asset v0.1.0 railspress-agent.tar.gz \
+gh release verify-asset v0.1.1 railspress-agent.tar.gz \
   --repo aviflombaum/railspress-agent
 gh attestation verify railspress-agent.tar.gz \
   --repo aviflombaum/railspress-agent \
@@ -100,20 +109,36 @@ user-data sentinels.
 
 ## Publish the Domain Installer
 
-Download the release workflow's `domain-installer` artifact. Verify its
-`install.sh.sha256`, then deploy `install.sh` byte-for-byte to:
+The release workflow downloads its own `domain-installer` artifact, verifies
+`install.sh.sha256`, and deploys `install.sh` byte-for-byte to:
 
 ```text
-https://agents.railspress.org/install.sh
+https://agent.railspress.org/install.sh
 ```
 
 Require a direct HTTPS `200`, `text/plain`, HSTS, short cache revalidation, and
 the expected shebang. Never serve marketing HTML with status `200` for an
 installer failure.
 
-Deploy only after the GitHub release passes published-asset verification.
-Compare the deployed bytes against the tagged source, then run the external
-probe described in [Testing](testing.md#external-channel-probes).
+Deployment runs only after the GitHub release passes published-asset
+verification. The generated `deploy/installer/public/install.sh` staging file
+is intentionally ignored; the Worker source, Wrangler configuration, lockfile,
+tests, and staging script are committed.
+
+For a reviewed local dry run, download the `domain-installer` workflow artifact
+to a private directory, then run:
+
+```sh
+scripts/stage-domain-installer /absolute/path/to/domain-installer
+npm ci --prefix deploy/installer
+npm test --prefix deploy/installer
+npm run check --prefix deploy/installer
+```
+
+Production deploys should go through the protected GitHub environment. If a
+manual recovery deploy is unavoidable, inject the same narrowly scoped token
+through the process environment and run `npm run deploy --prefix
+deploy/installer`; never store the token in `.dev.vars` or a shell profile.
 
 ## Bad Release Recovery
 

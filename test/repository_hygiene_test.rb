@@ -20,7 +20,8 @@ class RepositoryHygieneTest < Minitest::Test
       ROOT.join("install.sh"),
       ROOT.join("bin", "railspress-agent"),
       ROOT.join("scripts", "build-release"),
-      ROOT.join("scripts", "check-public-installer")
+      ROOT.join("scripts", "check-public-installer"),
+      ROOT.join("scripts", "stage-domain-installer")
     ])
 
     scripts.each do |script|
@@ -76,7 +77,7 @@ class RepositoryHygieneTest < Minitest::Test
 
     installable.each do |path|
       path.read.scan(host_pattern).flatten.each do |host|
-        distribution_hosts = %w[agents.railspress.org github.com]
+        distribution_hosts = %w[agent.railspress.org github.com]
         allowed = distribution_hosts.include?(host) || host == "localhost" || host.end_with?(".test", ".example", ".invalid", "example.com", "example.org")
         assert allowed, "non-placeholder host #{host} in #{path.relative_path_from(ROOT)}"
       end

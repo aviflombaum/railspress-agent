@@ -20,7 +20,9 @@ module RailspressAgent
       "VERSION", "LICENSE", "bin/**/*", "lib/**/*", "scripts/*",
       "scripts/lib/**/*", "adapters/**/*", "docs/**/*", "templates/**/*"
     ].freeze
-    PACKAGE_EXCLUDES = %w[scripts/build-release scripts/check-public-installer].freeze
+    PACKAGE_EXCLUDES = %w[
+      scripts/build-release scripts/check-public-installer scripts/stage-domain-installer
+    ].freeze
 
     module_function
 

@@ -5,7 +5,7 @@ module RailspressAgent
     SCHEMA_VERSION = 1
     PRODUCT = "railspress-agent"
     REPOSITORY = "aviflombaum/railspress-agent"
-    PUBLIC_INSTALLER_URL = "https://agents.railspress.org/install.sh"
+    PUBLIC_INSTALLER_URL = "https://agent.railspress.org/install.sh"
     GITHUB_ORIGIN = "https://github.com"
     ARCHIVE_NAME = "railspress-agent.tar.gz"
     CHECKSUMS_NAME = "SHA256SUMS"

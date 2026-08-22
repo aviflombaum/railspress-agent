@@ -45,6 +45,76 @@ class BootstrapInstallerTest < Minitest::Test
     end
   end
 
+  def test_local_release_directory_installs_without_network_access
+    with_bootstrap_fixture do |fixture|
+      local_release = fixture[:root].join("local-release")
+      local_release.mkpath
+      FileUtils.cp(fixture[:archive], local_release.join("railspress-agent.tar.gz"))
+      FileUtils.cp(fixture[:checksums], local_release.join("SHA256SUMS"))
+
+      result = run_bootstrap(fixture, "--version", VERSION, "--all", env: {
+        "RAILSPRESS_RELEASE_DIR" => local_release,
+        "PATH" => without_executable(fixture, "curl")
+      })
+
+      assert result.success?, result.stderr
+      refute fixture[:curl_log].exist?
+      arguments = fixture[:handoff_log].read.lines.map(&:chomp)
+      assert_equal ["--version", VERSION], arguments[2, 2]
+      assert_equal ["--adapters", "all"], arguments[6, 2]
+      refute_includes fixture[:handoff_env].read, "RAILSPRESS_RELEASE_DIR"
+    end
+  end
+
+  def test_local_release_directory_requires_version_and_an_absolute_safe_directory
+    with_bootstrap_fixture do |fixture|
+      missing_version = run_bootstrap(fixture, env: {"RAILSPRESS_RELEASE_DIR" => fixture[:root]})
+      refute missing_version.success?
+      assert_match(/requires --version/i, missing_version.stderr)
+
+      relative = run_bootstrap(fixture, "--version", VERSION, env: {"RAILSPRESS_RELEASE_DIR" => "dist"})
+      refute relative.success?
+      assert_match(/must be an absolute path/i, relative.stderr)
+      refute fixture[:curl_log].exist?
+    end
+  end
+
+  def test_local_release_directory_requires_both_owned_regular_assets
+    with_bootstrap_fixture do |fixture|
+      local_release = fixture[:root].join("incomplete-release")
+      local_release.mkpath
+      FileUtils.cp(fixture[:archive], local_release.join("railspress-agent.tar.gz"))
+
+      result = run_bootstrap(fixture, "--version", VERSION, env: {
+        "RAILSPRESS_RELEASE_DIR" => local_release
+      })
+
+      refute result.success?
+      assert_match(/failed to copy local release assets/i, result.stderr)
+      refute fixture[:curl_log].exist?
+      refute fixture[:handoff_log].exist?
+    end
+  end
+
+  def test_local_release_directory_rejects_a_writable_asset
+    with_bootstrap_fixture do |fixture|
+      local_release = fixture[:root].join("writable-release")
+      local_release.mkpath
+      archive = local_release.join("railspress-agent.tar.gz")
+      FileUtils.cp(fixture[:archive], archive)
+      FileUtils.cp(fixture[:checksums], local_release.join("SHA256SUMS"))
+      archive.chmod(0o666)
+
+      result = run_bootstrap(fixture, "--version", VERSION, env: {
+        "RAILSPRESS_RELEASE_DIR" => local_release
+      })
+
+      refute result.success?
+      assert_match(/must not be group- or world-writable/i, result.stderr)
+      refute fixture[:handoff_log].exist?
+    end
+  end
+
   def test_latest_is_resolved_once_and_runtime_detection_can_select_claude
     with_bootstrap_fixture do |fixture|
       fixture[:home].join(".claude").mkpath
@@ -97,6 +167,38 @@ class BootstrapInstallerTest < Minitest::Test
       assert_includes result.stdout, "dry-run completed"
       assert_empty fixture[:tmp].children
       refute fixture[:home].join(".railspress", "agent").exist?
+    end
+  end
+
+  def test_setup_options_and_shell_are_forwarded_to_the_verified_handoff
+    with_bootstrap_fixture do |fixture|
+      profile = fixture[:home].join(".zshrc")
+      result = run_bootstrap(
+        fixture,
+        "--version", VERSION, "--all", "--interactive", "--fix-permissions",
+        "--add-to-path", "--profile", profile,
+        env: {"SHELL" => "/bin/zsh"}
+      )
+
+      assert result.success?, result.stderr
+      arguments = fixture[:handoff_log].read.lines.map(&:chomp)
+      assert_equal [
+        "--adapters", "all", "--interactive", "--fix-permissions",
+        "--add-to-path", "--profile", profile.to_s
+      ], arguments[6, 7]
+      environment = fixture[:handoff_env].read
+      assert_includes environment, "SHELL=/bin/zsh"
+      refute_includes environment, "RAILSPRESS_"
+    end
+  end
+
+  def test_profile_option_requires_a_value_before_download
+    with_bootstrap_fixture do |fixture|
+      result = run_bootstrap(fixture, "--version", VERSION, "--profile")
+
+      refute result.success?
+      assert_match(/--profile requires a value/i, result.stderr)
+      refute fixture[:curl_log].exist?
     end
   end
 
@@ -427,5 +529,15 @@ class BootstrapInstallerTest < Minitest::Test
   def find_executable(name)
     ENV.fetch("PATH").split(File::PATH_SEPARATOR).map { |directory| File.join(directory, name) }
       .find { |candidate| File.file?(candidate) && File.executable?(candidate) } || raise("missing test tool: #{name}")
+  end
+
+  def without_executable(fixture, excluded)
+    tools = fixture[:root].join("tools-without-#{excluded}")
+    tools.mkpath
+    %w[id uname tar ruby env sed mktemp rm mkdir wc tr].each do |name|
+      next if name == excluded
+      File.symlink(find_executable(name), tools.join(name))
+    end
+    tools.to_s
   end
 end

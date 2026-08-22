@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "pathname"
+require "shellwords"
 
 module RailspressAgent
   class Paths
@@ -11,6 +12,9 @@ module RailspressAgent
       value = environment["HOME"]
       unless value&.start_with?(File::SEPARATOR)
         raise UnsafePathError.new("HOME must be an absolute path", exit_status: 3, code: "unsafe_home")
+      end
+      if value.bytesize > 4096 || value.match?(/[\x00-\x1f\x7f]/)
+        raise UnsafePathError.new("HOME contains invalid characters", exit_status: 3, code: "unsafe_home")
       end
 
       expanded = File.expand_path(value)
@@ -68,8 +72,17 @@ module RailspressAgent
         raise UnsafePathError.new("managed directory must not be a symlink: #{path}", exit_status: 3, code: "unsafe_path")
       elsif File.exist?(path)
         stat = File.lstat(path)
-        unless stat.directory? && stat.uid == @uid && (stat.mode & 0o077).zero?
-          raise UnsafePathError.new("managed directory must be private and current-user-owned: #{path}", exit_status: 3, code: "unsafe_path")
+        raise UnsafePathError.new("managed path must be a directory: #{path}", exit_status: 3, code: "unsafe_path") unless stat.directory?
+        raise UnsafePathError.new("managed directory must be current-user-owned: #{path}", exit_status: 3, code: "unsafe_path") unless stat.uid == @uid
+        unless (stat.mode & 0o077).zero?
+          mode = format("%04o", stat.mode & 0o777)
+          command = "chmod 700 -- #{Shellwords.escape(path)}"
+          setup_hint = path == railspress_root ? " or use --interactive/--fix-permissions during installation" : ""
+          raise UnsafePathError.new(
+            "managed directory has mode #{mode}; expected 0700: #{path}. Run `#{command}`#{setup_hint}",
+            exit_status: 3,
+            code: "unsafe_path"
+          )
         end
       else
         parent = File.dirname(path)

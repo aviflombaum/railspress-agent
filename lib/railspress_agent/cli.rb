@@ -8,11 +8,13 @@ module RailspressAgent
   class CLI
     USAGE = <<~TEXT
       Usage: railspress-agent COMMAND [OPTIONS]
+             railspress-agent --version
 
       Commands:
         version
         help [COMMAND]
-        install codex|claude|all [--source PATH] [--dry-run]
+        install codex|claude|all [--source PATH] [--interactive] [--fix-permissions]
+          [--add-to-path] [--profile FILE] [--dry-run]
         migrate-source-install codex|claude|all [--dry-run]
         doctor [--start DIR] [--json]
         update [--version VERSION] [--dry-run]
@@ -23,7 +25,7 @@ module RailspressAgent
         token store TOKEN_FILE
     TEXT
 
-    def initialize(arguments, environment: ENV, input: $stdin, output: $stdout, error: $stderr)
+    def initialize(arguments, environment: ENV, input: $stdin, output: $stdout, error: $stderr, terminal: :auto)
       @arguments = arguments.dup
       @environment = environment
       @input = input
@@ -31,12 +33,13 @@ module RailspressAgent
       @error = error
       @paths = Paths.new(environment:)
       @lifecycle = Lifecycle.new(paths: @paths, environment:, output:)
+      @install_setup = InstallSetup.new(paths: @paths, environment:, output:, terminal:)
     end
 
     def run
       command = @arguments.shift
       case command
-      when "version" then version
+      when "version", "--version" then version
       when "help", "--help", "-h", nil then help
       when "install" then install
       when "migrate-source-install" then migrate_source
@@ -73,18 +76,21 @@ module RailspressAgent
     def install
       selection = @arguments.shift
       raise UsageError.new("install requires codex, claude, or all", exit_status: 64, code: "usage") unless selection
-      options = { dry_run: false, source: nil }
+      options = { dry_run: false, source: nil }.merge(install_setup_defaults)
       parser = OptionParser.new do |opts|
         opts.on("--source PATH") { |value| options[:source] = value }
         opts.on("--dry-run") { options[:dry_run] = true }
+        add_install_setup_options(opts, options)
       end
       parser.parse!(@arguments)
       ensure_no_arguments!
+      action = @install_setup.prepare(**install_setup_arguments(options), dry_run: options[:dry_run])
       if options[:source]
         @lifecycle.install_source(selection, checkout: options[:source], dry_run: options[:dry_run])
       else
         @lifecycle.install_adapters(selection, dry_run: options[:dry_run])
       end
+      @install_setup.finish(action, dry_run: options[:dry_run])
     end
 
     def migrate_source
@@ -193,20 +199,38 @@ module RailspressAgent
     end
 
     def internal_install_archive
-      options = { version: nil, sha256: nil, selection: "all", dry_run: false }
+      options = { version: nil, sha256: nil, selection: "all", dry_run: false }.merge(install_setup_defaults)
       archive = @arguments.shift
       parser = OptionParser.new do |opts|
         opts.on("--version VERSION") { |value| options[:version] = value }
         opts.on("--sha256 SHA256") { |value| options[:sha256] = value }
         opts.on("--adapters VALUE") { |value| options[:selection] = value == "none" ? [] : value }
         opts.on("--dry-run") { options[:dry_run] = true }
+        add_install_setup_options(opts, options)
       end
       parser.parse!(@arguments)
       ensure_no_arguments!
       unless archive && options[:version] && options[:sha256]
         raise UsageError.new("internal archive install requires archive, version, and sha256", exit_status: 64, code: "usage")
       end
+      action = @install_setup.prepare(**install_setup_arguments(options), dry_run: options[:dry_run])
       @lifecycle.install_archive(archive:, version: options[:version], sha256: options[:sha256], selection: options[:selection], dry_run: options[:dry_run])
+      @install_setup.finish(action, dry_run: options[:dry_run])
+    end
+
+    def install_setup_defaults
+      { interactive: false, fix_permissions: false, add_to_path: false, profile: nil }
+    end
+
+    def add_install_setup_options(parser, options)
+      parser.on("--interactive") { options[:interactive] = true }
+      parser.on("--fix-permissions") { options[:fix_permissions] = true }
+      parser.on("--add-to-path") { options[:add_to_path] = true }
+      parser.on("--profile FILE") { |value| options[:profile] = value }
+    end
+
+    def install_setup_arguments(options)
+      options.slice(:interactive, :fix_permissions, :add_to_path, :profile)
     end
 
     def extract_dry_run!(arguments)

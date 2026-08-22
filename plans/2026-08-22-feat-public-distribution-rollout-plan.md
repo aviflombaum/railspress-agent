@@ -12,7 +12,7 @@ date: 2026-08-22
 Turn the current clone-and-symlink developer workflow into a safe public
 installation experience while preserving source installs as a first-class
 contributor workflow. The public path should begin at
-`https://agents.railspress.org/install.sh`, install an exact immutable GitHub
+`https://agent.railspress.org/install.sh`, install an exact immutable GitHub
 Release, expose a stable lifecycle CLI, and never read, move, or delete API
 tokens or trust bindings.
 

@@ -114,7 +114,7 @@ research until the baseline plans and test gates are complete.
 
 - Run the configured Ubuntu/macOS and ShellCheck jobs in GitHub Actions.
 - Publish and attest the first immutable GitHub Release.
-- Deploy the reviewed installer bytes to `agents.railspress.org` and enable the public-channel CI variable.
+- Deploy the reviewed installer bytes to `agent.railspress.org` and enable the public-channel CI variable.
 - Keep embedded-Ruby research deferred until those baseline go-live gates are complete.
 
 ## Notes

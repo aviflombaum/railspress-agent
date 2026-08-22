@@ -11,6 +11,16 @@ description: >-
 Use this skill for RailsPress publishing and API integration. It is generic:
 never add an individual site's host, token path, or credential to this skill.
 
+## Verify CLI Access
+
+When the user asks only whether RailsPress Agent is installed or accessible,
+run `"$HOME/.railspress/bin/railspress-agent" version` and, if command discovery
+is requested, `"$HOME/.railspress/bin/railspress-agent" help`. Stop after
+reporting the result. Do not discover a manifest, run `config check`, read a
+token, or make a network request unless the user asks for configuration or API
+work. The canonical probe is the `version` subcommand; `--version` is also
+accepted for compatibility with generic tooling.
+
 ## Discover Configuration
 
 Search upward from the current directory for the nearest `RAILSPRESS.md`. Read

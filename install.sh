@@ -16,10 +16,13 @@ MAX_CHECKSUM_BYTES="1024"
 usage() {
   printf '%s\n' \
     'Usage: install.sh [--version VERSION] [--codex|--claude|--all|--no-adapters]' \
-    '                  [--dry-run] [--help]' \
+    '                  [--interactive] [--fix-permissions] [--add-to-path]' \
+    '                  [--profile FILE] [--dry-run] [--help]' \
     '' \
     'Installs the latest stable RailsPress Agent release unless --version is given.' \
-    'The installer is noninteractive and never edits shell profile files.'
+    'Set RAILSPRESS_RELEASE_DIR to an absolute local directory containing' \
+    'railspress-agent.tar.gz and SHA256SUMS; this requires --version.' \
+    'The installer is noninteractive by default; setup changes require explicit consent or flags.'
 }
 
 fail() {
@@ -31,6 +34,10 @@ VERSION=""
 ADAPTERS=""
 ADAPTERS_EXPLICIT=0
 DRY_RUN=0
+INTERACTIVE=0
+FIX_PERMISSIONS=0
+ADD_TO_PATH=0
+PROFILE=""
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -49,6 +56,24 @@ while [ "$#" -gt 0 ]; do
     --dry-run)
       DRY_RUN=1
       shift
+      ;;
+    --interactive)
+      INTERACTIVE=1
+      shift
+      ;;
+    --fix-permissions)
+      FIX_PERMISSIONS=1
+      shift
+      ;;
+    --add-to-path)
+      ADD_TO_PATH=1
+      shift
+      ;;
+    --profile)
+      [ "$#" -ge 2 ] || fail "--profile requires a value"
+      [ -z "$PROFILE" ] || fail "--profile may be specified only once"
+      PROFILE=$2
+      shift 2
       ;;
     --help|-h)
       usage
@@ -89,11 +114,10 @@ case "$ARCHITECTURE" in
   *) fail "unsupported architecture: $ARCHITECTURE" ;;
 esac
 
-CURL=$(command -v curl 2>/dev/null || true)
+CURL=""
 TAR=$(command -v tar 2>/dev/null || true)
 RUBY=$(command -v ruby 2>/dev/null || true)
 ENV_COMMAND=$(command -v env 2>/dev/null || true)
-[ -n "$CURL" ] || fail "curl is required"
 [ -n "$TAR" ] || fail "tar is required"
 [ -n "$RUBY" ] || fail "Ruby $MINIMUM_RUBY or newer is required"
 [ -n "$ENV_COMMAND" ] || fail "env is required"
@@ -101,18 +125,6 @@ ENV_COMMAND=$(command -v env 2>/dev/null || true)
 ruby_clean() {
   "$ENV_COMMAND" -i HOME="$HOME" PATH="$PATH" LC_ALL=C LANG=C "$RUBY" "$@"
 }
-
-CURL_VERSION=$(
-  "$CURL" -q --version 2>/dev/null |
-    sed -n '1{s/^curl \([0-9][0-9.]*\).*/\1/p;q;}'
-)
-[ -n "$CURL_VERSION" ] || fail "cannot determine curl version"
-if ! ruby_clean -e '
-  parts = ->(value) { values = value.split(".").first(3).map(&:to_i); values.fill(0, values.length...3) }
-  exit((parts.call(ARGV[0]) <=> parts.call(ARGV[1])).negative? ? 1 : 0)
-' "$CURL_VERSION" "$MINIMUM_CURL"; then
-  fail "curl $MINIMUM_CURL or newer is required for bounded TLS downloads"
-fi
 
 if ! ruby_clean -e '
   parts = ->(value) { values = value.split(".").first(3).map(&:to_i); values.fill(0, values.length...3) }
@@ -131,6 +143,39 @@ if ! ruby_clean -rdigest -rfileutils -ripaddr -rjson -rnet/http -ropenssl \
   abort "HOME is not owned by the current user" unless stat.directory? && stat.uid == Process.uid
 ' "$HOME"; then
   fail "Ruby standard-library or HOME ownership preflight failed"
+fi
+
+RELEASE_DIR=${RAILSPRESS_RELEASE_DIR-}
+if [ -n "$RELEASE_DIR" ]; then
+  [ -n "$VERSION" ] || fail "RAILSPRESS_RELEASE_DIR requires --version"
+  case "$RELEASE_DIR" in
+    /*) ;;
+    *) fail "RAILSPRESS_RELEASE_DIR must be an absolute path" ;;
+  esac
+  if ! ruby_clean -e '
+    path = ARGV.fetch(0)
+    abort "RAILSPRESS_RELEASE_DIR contains control characters" if path.match?(/[\x00-\x1f\x7f]/)
+    stat = File.lstat(path)
+    abort "RAILSPRESS_RELEASE_DIR must not be a symlink" if stat.symlink?
+    abort "RAILSPRESS_RELEASE_DIR must be a current-user-owned directory" unless stat.directory? && stat.uid == Process.uid
+    abort "RAILSPRESS_RELEASE_DIR must not be group- or world-writable" unless (stat.mode & 0o022).zero?
+  ' "$RELEASE_DIR"; then
+    fail "local release directory safety validation failed"
+  fi
+else
+  CURL=$(command -v curl 2>/dev/null || true)
+  [ -n "$CURL" ] || fail "curl is required unless RAILSPRESS_RELEASE_DIR is set"
+  CURL_VERSION=$(
+    "$CURL" -q --version 2>/dev/null |
+      sed -n '1{s/^curl \([0-9][0-9.]*\).*/\1/p;q;}'
+  )
+  [ -n "$CURL_VERSION" ] || fail "cannot determine curl version"
+  if ! ruby_clean -e '
+    parts = ->(value) { values = value.split(".").first(3).map(&:to_i); values.fill(0, values.length...3) }
+    exit((parts.call(ARGV[0]) <=> parts.call(ARGV[1])).negative? ? 1 : 0)
+  ' "$CURL_VERSION" "$MINIMUM_CURL"; then
+    fail "curl $MINIMUM_CURL or newer is required for bounded TLS downloads"
+  fi
 fi
 
 validate_version() {
@@ -243,8 +288,30 @@ download_file() {
   [ -f "$download_destination" ] || fail "$download_label download did not produce a regular file"
 }
 
-download_file "$RELEASE_BASE/$ARCHIVE_NAME" "$ARCHIVE" "release archive" "$MAX_ARCHIVE_BYTES"
-download_file "$RELEASE_BASE/$CHECKSUMS_NAME" "$CHECKSUMS" "release checksums" "$MAX_CHECKSUM_BYTES"
+if [ -n "$RELEASE_DIR" ]; then
+  if ! ruby_clean -e '
+    source_dir, archive_name, checksums_name, archive_destination, checksums_destination = ARGV
+    [[archive_name, archive_destination], [checksums_name, checksums_destination]].each do |name, destination|
+      source = File.join(source_dir, name)
+      File.open(source, File::RDONLY | File::NOFOLLOW) do |input|
+        stat = input.stat
+        abort "local release asset must be a regular file: #{source}" unless stat.file?
+        abort "local release asset must be current-user-owned: #{source}" unless stat.uid == Process.uid
+        abort "local release asset must not be group- or world-writable: #{source}" unless (stat.mode & 0o022).zero?
+        File.open(destination, File::WRONLY | File::CREAT | File::EXCL, 0o600) do |output|
+          IO.copy_stream(input, output)
+          output.flush
+          output.fsync
+        end
+      end
+    end
+  ' "$RELEASE_DIR" "$ARCHIVE_NAME" "$CHECKSUMS_NAME" "$ARCHIVE" "$CHECKSUMS"; then
+    fail "failed to copy local release assets for RailsPress Agent $VERSION"
+  fi
+else
+  download_file "$RELEASE_BASE/$ARCHIVE_NAME" "$ARCHIVE" "release archive" "$MAX_ARCHIVE_BYTES"
+  download_file "$RELEASE_BASE/$CHECKSUMS_NAME" "$CHECKSUMS" "release checksums" "$MAX_CHECKSUM_BYTES"
+fi
 
 ARCHIVE_BYTES=$(wc -c < "$ARCHIVE" | tr -d '[:space:]')
 CHECKSUM_BYTES=$(wc -c < "$CHECKSUMS" | tr -d '[:space:]')
@@ -338,18 +405,30 @@ set -- "$RUBY" "$ENTRYPOINT" internal-install-archive "$ARCHIVE" \
 if [ "$DRY_RUN" -eq 1 ]; then
   set -- "$@" --dry-run
 fi
+if [ "$INTERACTIVE" -eq 1 ]; then
+  set -- "$@" --interactive
+fi
+if [ "$FIX_PERMISSIONS" -eq 1 ]; then
+  set -- "$@" --fix-permissions
+fi
+if [ "$ADD_TO_PATH" -eq 1 ]; then
+  set -- "$@" --add-to-path
+fi
+if [ -n "$PROFILE" ]; then
+  set -- "$@" --profile "$PROFILE"
+fi
 
 if [ -n "${CODEX_HOME-}" ] && [ -n "${CLAUDE_HOME-}" ]; then
   "$ENV_COMMAND" -i HOME="$HOME" PATH="$PATH" LC_ALL=C LANG=C \
-    CODEX_HOME="$CODEX_HOME" CLAUDE_HOME="$CLAUDE_HOME" "$@"
+    SHELL="${SHELL-}" CODEX_HOME="$CODEX_HOME" CLAUDE_HOME="$CLAUDE_HOME" "$@"
 elif [ -n "${CODEX_HOME-}" ]; then
   "$ENV_COMMAND" -i HOME="$HOME" PATH="$PATH" LC_ALL=C LANG=C \
-    CODEX_HOME="$CODEX_HOME" "$@"
+    SHELL="${SHELL-}" CODEX_HOME="$CODEX_HOME" "$@"
 elif [ -n "${CLAUDE_HOME-}" ]; then
   "$ENV_COMMAND" -i HOME="$HOME" PATH="$PATH" LC_ALL=C LANG=C \
-    CLAUDE_HOME="$CLAUDE_HOME" "$@"
+    SHELL="${SHELL-}" CLAUDE_HOME="$CLAUDE_HOME" "$@"
 else
-  "$ENV_COMMAND" -i HOME="$HOME" PATH="$PATH" LC_ALL=C LANG=C "$@"
+  "$ENV_COMMAND" -i HOME="$HOME" PATH="$PATH" LC_ALL=C LANG=C SHELL="${SHELL-}" "$@"
 fi
 
 if [ "$DRY_RUN" -eq 1 ]; then
@@ -359,7 +438,13 @@ else
   printf '%s\n' "Command: $HOME/.railspress/bin/railspress-agent"
   case ":$PATH:" in
     *":$HOME/.railspress/bin:"*) ;;
-    *) printf '%s\n' "Add $HOME/.railspress/bin to PATH manually if needed; no shell profile was modified." ;;
+    *)
+      if [ "$INTERACTIVE" -eq 1 ] || [ "$ADD_TO_PATH" -eq 1 ]; then
+        printf '%s\n' "Restart your shell if its startup file was updated; otherwise add $HOME/.railspress/bin to PATH manually."
+      else
+        printf '%s\n' "Add $HOME/.railspress/bin to PATH manually if needed; no shell profile was modified."
+      fi
+      ;;
   esac
   printf '%s\n' "Tokens, trust bindings, and project manifests were not touched."
   if [ "$ADAPTERS" = "none" ] && [ "$ADAPTERS_EXPLICIT" -eq 0 ]; then

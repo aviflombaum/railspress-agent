@@ -99,15 +99,32 @@ sh -n install.sh
 sh -n scripts/install-all
 sh -n scripts/install-codex
 sh -n scripts/install-claude
+sh -n scripts/stage-domain-installer
 git diff --check
 ```
+
+Test and dry-build the Cloudflare installer Worker after staging a verified
+installer artifact:
+
+```sh
+scripts/stage-domain-installer /absolute/path/to/domain-installer
+npm ci --prefix deploy/installer
+npm test --prefix deploy/installer
+npm run check --prefix deploy/installer
+```
+
+Installer setup tests use isolated homes and injected terminal streams. They
+cover affirmative consent, decline/EOF, missing terminals, explicit setup
+flags, unsafe permission targets, shell profile safety and idempotence, failed
+install ordering, dry-run nonmutation, wrapper forwarding, and environment
+scrubbing. They never edit the developer's real startup files.
 
 Release builds require a clean checkout whose exact tag matches `VERSION`.
 They package only the runtime allowlist and canonical public documentation.
 
 ## External Channel Probes
 
-Ordinary tests never contact GitHub Releases or `agents.railspress.org`.
+Ordinary tests never contact GitHub Releases or `agent.railspress.org`.
 Enable external probes only after both channels are public.
 
 Set the repository variable `RAILSPRESS_PUBLIC_DISTRIBUTION_ENABLED=true` to

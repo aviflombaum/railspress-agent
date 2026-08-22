@@ -78,6 +78,7 @@ class MetadataPathsTest < Minitest::Test
     assert_raises(RailspressAgent::UnsafePathError) { RailspressAgent::Paths.new(environment: {}) }
     assert_raises(RailspressAgent::UnsafePathError) { RailspressAgent::Paths.new(environment: { "HOME" => "relative" }) }
     assert_raises(RailspressAgent::UnsafePathError) { RailspressAgent::Paths.new(environment: { "HOME" => "/path/that/does/not/exist" }) }
+    assert_raises(RailspressAgent::UnsafePathError) { RailspressAgent::Paths.new(environment: { "HOME" => "/tmp/bad\nhome" }) }
 
     Dir.mktmpdir("railspress-real-home-") do |real|
       Dir.mktmpdir("railspress-home-link-") do |parent|

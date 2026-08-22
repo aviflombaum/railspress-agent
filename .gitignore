@@ -6,3 +6,7 @@ tmp/
 *.swp
 vendor/bundle/
 .bundle/
+deploy/installer/node_modules/
+deploy/installer/public/install.sh
+deploy/installer/.dev.vars
+deploy/installer/.wrangler/

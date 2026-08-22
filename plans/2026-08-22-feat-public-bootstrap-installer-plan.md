@@ -15,7 +15,7 @@ depends_on:
 ## Goal
 
 Provide a small, auditable POSIX bootstrapper at
-`https://agents.railspress.org/install.sh` that resolves an exact immutable
+`https://agent.railspress.org/install.sh` that resolves an exact immutable
 release, verifies it, and delegates durable installation to the packaged
 lifecycle CLI.
 
@@ -28,14 +28,14 @@ Convenience form:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \
-  https://agents.railspress.org/install.sh | sh
+  https://agent.railspress.org/install.sh | sh
 ```
 
 Flags with a pipeline:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \
-  https://agents.railspress.org/install.sh | \
+  https://agent.railspress.org/install.sh | \
   sh -s -- --version 1.0.0 --codex
 ```
 
@@ -44,7 +44,7 @@ Auditable/reliable form, documented immediately beside it:
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \
   -o railspress-install.sh \
-  https://agents.railspress.org/install.sh
+  https://agent.railspress.org/install.sh
 less railspress-install.sh
 sh railspress-install.sh --version 1.0.0 --codex
 ```
@@ -144,7 +144,7 @@ versioned lifecycle plan owns only verified local-artifact state transitions.
 - An offline or failed update leaves the active installation untouched and
   reports the exact pinned-version retry command.
 
-## `agents.railspress.org` Delivery Contract
+## `agent.railspress.org` Delivery Contract
 
 - `/install.sh` returns direct `200`, `text/plain`, begins with the expected
   shebang, and is byte-identical to the reviewed repository source.

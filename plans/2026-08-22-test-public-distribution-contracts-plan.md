@@ -61,7 +61,7 @@ was explicitly selected.
 ### Network and hostile-input simulation
 
 - Stub curl using a test-controlled `PATH`; no ordinary test contacts GitHub or
-  `agents.railspress.org`.
+  `agent.railspress.org`.
 - Simulate 404/500, timeout, redirect loop, HTTP downgrade, unexpected host,
   truncated asset, latest changing during a run, malformed checksum, checksum
   mismatch, and interrupted download.

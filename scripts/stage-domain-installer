@@ -1,0 +1,63 @@
+#!/bin/sh
+
+set -eu
+
+fail() {
+  printf '%s\n' "stage-domain-installer: $*" >&2
+  exit 1
+}
+
+[ "$#" -eq 1 ] || fail "usage: scripts/stage-domain-installer /absolute/path/to/domain-installer"
+
+SOURCE_DIR=$1
+case "$SOURCE_DIR" in
+  /*) ;;
+  *) fail "artifact directory must be an absolute path" ;;
+esac
+
+[ -d "$SOURCE_DIR" ] && [ ! -L "$SOURCE_DIR" ] || fail "artifact directory must be a non-symlink directory"
+
+INSTALLER_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/../deploy/installer" && pwd)
+PUBLIC_DIR="$INSTALLER_DIR/public"
+if [ -e "$PUBLIC_DIR" ] || [ -L "$PUBLIC_DIR" ]; then
+  [ -d "$PUBLIC_DIR" ] && [ ! -L "$PUBLIC_DIR" ] || fail "Worker public path must be a non-symlink directory"
+else
+  mkdir "$PUBLIC_DIR"
+fi
+DESTINATION="$PUBLIC_DIR/install.sh"
+
+RUBY=$(command -v ruby 2>/dev/null || true)
+[ -n "$RUBY" ] || fail "Ruby is required to verify the installer artifact"
+
+"$RUBY" -rdigest -rtempfile -e '
+  installer, checksums, destination = ARGV
+  nofollow = File::NOFOLLOW
+  File.open(checksums, File::RDONLY | nofollow) do |checksum_file|
+    checksum_stat = checksum_file.stat
+    abort "install.sh.sha256 must be a regular, single-link file" unless checksum_stat.file? && checksum_stat.nlink == 1
+    abort "install.sh.sha256 is unexpectedly large" if checksum_stat.size > 1024
+    line = checksum_file.read
+    match = /\A([a-f0-9]{64})  install\.sh\n\z/.match(line) or abort "invalid install.sh.sha256"
+
+    File.open(installer, File::RDONLY | nofollow) do |input|
+      installer_stat = input.stat
+      abort "install.sh must be a regular, single-link file" unless installer_stat.file? && installer_stat.nlink == 1
+      abort "install.sh is unexpectedly large" if installer_stat.size > 1024 * 1024
+      actual = Digest::SHA256.hexdigest(input.read)
+      abort "install.sh checksum mismatch" unless actual == match[1]
+      input.rewind
+
+      Tempfile.create(["install", ".tmp"], File.dirname(destination)) do |temporary|
+        temporary.binmode
+        IO.copy_stream(input, temporary)
+        temporary.chmod(0o644)
+        temporary.flush
+        temporary.fsync
+        temporary.close
+        File.rename(temporary.path, destination)
+      end
+    end
+  end
+' "$SOURCE_DIR/install.sh" "$SOURCE_DIR/install.sh.sha256" "$DESTINATION" || fail "installer artifact verification failed"
+
+printf '%s\n' "Staged verified installer at $DESTINATION"

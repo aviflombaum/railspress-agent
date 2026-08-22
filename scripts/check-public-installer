@@ -9,7 +9,7 @@ abort "set RAILSPRESS_PUBLIC_PROBE=1 to run the public network probe" unless ENV
 
 root = File.expand_path("..", __dir__)
 expected = File.binread(File.join(root, "install.sh"))
-uri = URI("https://agents.railspress.org/install.sh")
+uri = URI("https://agent.railspress.org/install.sh")
 
 request = lambda do |target|
   abort "probe target must use HTTPS" unless target.scheme == "https"

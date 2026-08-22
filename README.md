@@ -15,7 +15,7 @@ Install the latest stable release:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \
-  https://agents.railspress.org/install.sh | sh
+  https://agent.railspress.org/install.sh | sh
 ```
 
 Prefer reviewing remote scripts first? Download and inspect the installer:
@@ -23,7 +23,7 @@ Prefer reviewing remote scripts first? Download and inspect the installer:
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \
   -o railspress-install.sh \
-  https://agents.railspress.org/install.sh
+  https://agent.railspress.org/install.sh
 less railspress-install.sh
 sh railspress-install.sh
 ```
@@ -32,16 +32,44 @@ Pin a release and select one adapter:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \
-  https://agents.railspress.org/install.sh | \
-  sh -s -- --version 0.1.0 --codex
+  https://agent.railspress.org/install.sh | \
+  sh -s -- --version 0.1.1 --codex
 ```
 
 Use `--claude` or `--all` for other adapter selections. Use `--no-adapters`
 for a core-only migration. Without a selector, the installer activates every
 detected supported runtime.
 
-The installer never uses `sudo`. It never changes shell startup files. Add the
-stable command directory to your current shell when needed:
+To install from locally built or previously downloaded release assets, set an
+absolute release directory and pin its version:
+
+```sh
+RAILSPRESS_RELEASE_DIR=/absolute/path/to/dist \
+  sh install.sh --version 0.1.1 --all
+```
+
+The directory must contain `railspress-agent.tar.gz` and `SHA256SUMS`; the
+installer retains its normal checksum and archive safety checks.
+
+The installer never uses `sudo` and is noninteractive by default. For a guided
+install that can ask before tightening an existing RailsPress directory or
+updating your shell startup file, use:
+
+```sh
+sh railspress-install.sh --interactive
+```
+
+For explicit unattended setup, use `--fix-permissions` and `--add-to-path`.
+The installer detects zsh, bash, and POSIX sh startup files. Use an absolute,
+HOME-scoped override for a custom layout:
+
+```sh
+sh railspress-install.sh --fix-permissions --add-to-path \
+  --profile "$HOME/.config/zsh/.zshrc"
+```
+
+Without those options, add the stable command directory to your current shell
+when needed:
 
 ```sh
 export PATH="$HOME/.railspress/bin:$PATH"
@@ -56,6 +84,7 @@ Check the installation:
 
 ```sh
 railspress-agent version
+railspress-agent --version
 railspress-agent doctor
 ```
 
@@ -100,7 +129,7 @@ Use the stable command for maintenance:
 ```sh
 railspress-agent doctor
 railspress-agent update
-railspress-agent update --version 0.1.0
+railspress-agent update --version 0.1.1
 railspress-agent rollback
 railspress-agent uninstall --dry-run
 railspress-agent uninstall
@@ -122,6 +151,13 @@ scripts/install-all
 
 Use `scripts/install-codex` or `scripts/install-claude` for one runtime.
 Source adapters link directly to the checkout and follow local edits.
+
+The source wrappers accept the same setup options:
+
+```sh
+scripts/install-all --interactive
+scripts/install-all --fix-permissions --add-to-path
+```
 
 Do not clone into `$HOME/.railspress/agent`. That path belongs to versioned
 release installations. See [Source and release migration](docs/installation.md#source-and-release-migration)

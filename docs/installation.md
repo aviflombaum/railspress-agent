@@ -21,12 +21,12 @@ Install the latest published stable release:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \
-  https://agents.railspress.org/install.sh | sh
+  https://agent.railspress.org/install.sh | sh
 ```
 
-The installer is noninteractive. It selects every detected supported runtime.
-If no runtime is detected, it installs the core command and prints follow-up
-adapter commands.
+The installer is noninteractive by default. It selects every detected supported
+runtime. If no runtime is detected, it installs the core command and prints
+follow-up adapter commands.
 
 A failed pipeline can sometimes report only the final shell's status. Use the
 inspect-first form for the clearest download and execution boundary:
@@ -34,7 +34,7 @@ inspect-first form for the clearest download and execution boundary:
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \
   -o railspress-install.sh \
-  https://agents.railspress.org/install.sh
+  https://agent.railspress.org/install.sh
 less railspress-install.sh
 sh railspress-install.sh
 ```
@@ -42,25 +42,80 @@ sh railspress-install.sh
 Install an exact release:
 
 ```sh
-sh railspress-install.sh --version 0.1.0 --all
+sh railspress-install.sh --version 0.1.1 --all
 ```
 
 Use this pipeline form when flags are required without a local installer file:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \
-  https://agents.railspress.org/install.sh | \
-  sh -s -- --version 0.1.0 --claude
+  https://agent.railspress.org/install.sh | \
+  sh -s -- --version 0.1.1 --claude
 ```
 
 Use `--no-adapters` to install only the release core. This option supports an
 explicit migration from managed source adapter links.
 
+Run a guided install through a reviewed local script or a pipeline. Prompts use
+the controlling terminal rather than the script's standard input:
+
+```sh
+sh railspress-install.sh --interactive
+
+curl --proto '=https' --tlsv1.2 -fsS \
+  https://agent.railspress.org/install.sh | \
+  sh -s -- --interactive
+```
+
+Interactive mode may offer two independent changes, each defaulting to no:
+
+- change an existing, current-user-owned `~/.railspress` directory from a
+  broader mode such as `0755` to `0700`;
+- append one managed PATH block to the detected shell startup file.
+
+It never offers to repair a symlink, non-directory, or foreign-owned path.
+Without a controlling terminal, consent-dependent setup fails before making
+the proposed change.
+
+Use explicit flags for unattended setup:
+
+```sh
+sh railspress-install.sh --fix-permissions --add-to-path
+```
+
+PATH detection supports zsh (`~/.zshrc`), bash (`~/.bashrc`), and POSIX-style
+shells (`~/.profile`). For a custom layout, provide an absolute path beneath
+HOME; `--profile` requires `--add-to-path`:
+
+```sh
+sh railspress-install.sh --add-to-path \
+  --profile "$HOME/.config/zsh/.zshrc"
+```
+
+An existing profile must be a current-user-owned, single-link regular file
+that is not group- or world-writable. The installer rejects symlinks, preserves
+existing content and mode, locks the opened file, and does not duplicate either
+its managed block or a recognizable existing RailsPress PATH entry.
+
 Preview download, validation, and adapter selection without durable writes:
 
 ```sh
-sh railspress-install.sh --version 0.1.0 --all --dry-run
+sh railspress-install.sh --version 0.1.1 --all --dry-run
 ```
+
+Install from release assets already present on the local machine:
+
+```sh
+RAILSPRESS_RELEASE_DIR=/absolute/path/to/dist \
+  sh railspress-install.sh --version 0.1.1 --all
+```
+
+The directory must be an absolute, current-user-owned, non-symlink directory
+that is not group- or world-writable. It must contain the regular,
+current-user-owned, non-group/world-writable files `railspress-agent.tar.gz`
+and `SHA256SUMS`. Local mode does not require curl or contact GitHub, but it
+performs the same size, checksum, archive-layout, and version validation as a
+downloaded release.
 
 An exact version never falls back to another release. Automatic update remains
 within the installed major version. Cross-major updates require `--version`.
@@ -98,7 +153,8 @@ $HOME/.railspress/bindings/
 ```
 
 Install, update, rollback, and uninstall never read or modify those paths.
-They also never edit shell startup files.
+Only an installation explicitly run with `--interactive` consent or
+`--add-to-path` may edit a validated shell startup file.
 
 Add the stable command directory to the current shell when necessary:
 
@@ -128,7 +184,7 @@ Preview or apply an update:
 ```sh
 railspress-agent update --dry-run
 railspress-agent update
-railspress-agent update --version 0.1.0
+railspress-agent update --version 0.1.1
 ```
 
 Roll back without network access:
@@ -136,7 +192,7 @@ Roll back without network access:
 ```sh
 railspress-agent rollback --dry-run
 railspress-agent rollback
-railspress-agent rollback 0.1.0
+railspress-agent rollback 0.1.1
 ```
 
 Remove one adapter or the complete managed application:
@@ -170,6 +226,15 @@ scripts/install-claude
 scripts/install-all
 ```
 
+They accept the same guided and explicit setup options as the release
+installer:
+
+```sh
+scripts/install-all --interactive
+scripts/install-all --fix-permissions --add-to-path
+scripts/install-all --add-to-path --profile "$HOME/.zshrc"
+```
+
 Source adapters intentionally resolve to that checkout. Pulling or editing the
 checkout changes the installed skill immediately. Moving the checkout breaks
 those links.
@@ -190,7 +255,7 @@ source command shim:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \
-  https://agents.railspress.org/install.sh | \
+  https://agent.railspress.org/install.sh | \
   sh -s -- --no-adapters
 ```
 
@@ -230,7 +295,7 @@ Then move the checkout to a source path and run the public installer:
 mkdir -p "$HOME/src"
 mv "$HOME/.railspress/agent" "$HOME/src/railspress-agent"
 curl --proto '=https' --tlsv1.2 -fsS \
-  https://agents.railspress.org/install.sh | sh
+  https://agent.railspress.org/install.sh | sh
 ```
 
 The lifecycle uninstall leaves the checkout untouched. Verify that the move
@@ -248,7 +313,7 @@ repository and workflow.
 Download an exact asset before verifying it:
 
 ```sh
-gh release download v0.1.0 \
+gh release download v0.1.1 \
   --repo aviflombaum/railspress-agent \
   --pattern railspress-agent.tar.gz
 ```
@@ -256,9 +321,9 @@ gh release download v0.1.0 \
 Verify the immutable release and downloaded asset:
 
 ```sh
-gh release verify v0.1.0 \
+gh release verify v0.1.1 \
   --repo aviflombaum/railspress-agent
-gh release verify-asset v0.1.0 railspress-agent.tar.gz \
+gh release verify-asset v0.1.1 railspress-agent.tar.gz \
   --repo aviflombaum/railspress-agent
 gh attestation verify railspress-agent.tar.gz \
   --repo aviflombaum/railspress-agent \

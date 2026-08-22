@@ -30,6 +30,7 @@ class ArchiveTest < Minitest::Test
       assert_includes paths, "scripts/store-token"
       refute_includes paths, "scripts/build-release"
       refute_includes paths, "scripts/check-public-installer"
+      refute_includes paths, "scripts/stage-domain-installer"
       refute_includes paths, "test/not-packaged.txt"
       refute_includes paths, "private.key"
       assert_equal "a" * 40, manifest.fetch("commit")
@@ -260,6 +261,7 @@ class ArchiveTest < Minitest::Test
     root.join("scripts/store-token").write("#!/bin/sh\n")
     root.join("scripts/build-release").write("#!/bin/sh\n")
     root.join("scripts/check-public-installer").write("#!/bin/sh\n")
+    root.join("scripts/stage-domain-installer").write("#!/bin/sh\n")
     root
   end
 
