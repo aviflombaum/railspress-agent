@@ -12,10 +12,12 @@ where the Rails application that hosts RailsPress is located. Never guess a
 host, infer a token filename, scan arbitrary credentials, or write a manifest
 without authorization.
 
-Run `scripts/check-project-config` before reading any credential. It requires
+Run `"$HOME/.railspress/bin/railspress-agent" config check` before reading any
+credential. It requires
 an owner-only, non-secret binding under `$HOME/.railspress/bindings/` that pins
 the token path to the normalized host and API base. On first use, show those
-values and obtain explicit approval before running `scripts/trust-project-config`.
+values and obtain explicit approval before running
+`"$HOME/.railspress/bin/railspress-agent" config trust`.
 On a mismatch, stop; never automatically invoke `--replace`. A changed binding
 may be approved and replaced only through a separate explicit user decision.
 

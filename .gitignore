@@ -1,8 +1,8 @@
 .DS_Store
 coverage/
+dist/
 tmp/
 *.tmp
 *.swp
 vendor/bundle/
 .bundle/
-

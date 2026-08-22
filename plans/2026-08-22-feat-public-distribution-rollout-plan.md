@@ -1,7 +1,7 @@
 ---
 title: "feat: roll out public RailsPress Agent distribution"
 type: feat
-status: planned
+status: in_progress
 date: 2026-08-22
 ---
 
@@ -96,15 +96,15 @@ stable CLI, filesystem, release, and lifecycle contracts.
 
 - [ ] All seven baseline implementation plans are complete.
 - [ ] A fresh macOS user and a fresh Linux user can install an exact release.
-- [ ] Latest, pinned-version, Codex-only, Claude-only, and all-adapter flows pass.
-- [ ] Update and rollback preserve a known-good active version through failure.
-- [ ] Uninstall preserves every project manifest, API token, and trust binding.
-- [ ] The public bootstrapper and inspect-first alternative are documented.
-- [ ] Source contributors retain the clone-and-symlink workflow.
+- [x] Latest, pinned-version, Codex-only, Claude-only, and all-adapter flows pass.
+- [x] Update and rollback preserve a known-good active version through failure.
+- [x] Uninstall preserves every project manifest, API token, and trust binding.
+- [x] The public bootstrapper and inspect-first alternative are documented.
+- [x] Source contributors retain the clone-and-symlink workflow.
 - [ ] GitHub Releases are immutable and the prepared archive has checksums and
   verifiable provenance.
-- [ ] No unresolved Critical or High installer/supply-chain findings remain.
-- [ ] Embedded Ruby research begins only after the baseline is released or is
+- [x] No unresolved Critical or High installer/supply-chain findings remain.
+- [x] Embedded Ruby research begins only after the baseline is released or is
   otherwise demonstrably complete.
 
 ## References
@@ -113,4 +113,3 @@ stable CLI, filesystem, release, and lifecycle contracts.
 - [Immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
 - [Artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
 - [curl command-line options](https://curl.se/docs/manpage.html)
-

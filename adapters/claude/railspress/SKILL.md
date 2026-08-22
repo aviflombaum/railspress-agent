@@ -33,13 +33,14 @@ only a leading `$HOME`; never source or evaluate the manifest.
 
 ## Load and Verify
 
-Run `scripts/check-project-config` before reading the token or sending a bearer
-credential. It requires an owner-only, non-secret trust binding beneath
+Run `"$HOME/.railspress/bin/railspress-agent" config check` before reading the
+token or sending a bearer credential. It requires an owner-only, non-secret
+trust binding beneath
 `$HOME/.railspress/bindings/` that matches the normalized host, API base, and
 token path. On first use, show those values and obtain explicit user approval
-before running `scripts/trust-project-config`. On a mismatch, stop and explain
-the risk; never automatically pass `--replace`. Replace a changed binding only
-after separate explicit approval.
+before running `"$HOME/.railspress/bin/railspress-agent" config trust`. On a
+mismatch, stop and explain the risk; never automatically pass `--replace`.
+Replace a changed binding only after separate explicit approval.
 
 Require the managed token directories and token file to be owned by the current
 user. The file must be regular, non-symlink, owner-only, and have exactly one
@@ -85,8 +86,8 @@ once only after the project trust check succeeds, using the explicit
 admin/manifest connection details and without following redirects. Require
 `201` and a valid `data.api_key.token`, then immediately unset the bootstrap variable.
 Persist only the exchanged API key by piping it over standard input to
-`scripts/store-token` with the explicit manifest token path. Re-read it and
-verify `/prime`.
+`"$HOME/.railspress/bin/railspress-agent" token store` with the explicit
+manifest token path. Re-read it and verify `/prime`.
 
 If exchange succeeds but storage fails, do not exchange again. Retain the API
 key in the current process, report the storage error without the key, and retry
@@ -94,4 +95,4 @@ only storage or have an administrator rotate the minted key.
 
 Canonical details live in `docs/project-configuration.md`,
 `docs/agent-protocol.md`, `docs/credentials.md`, and `docs/bootstrap.md` in the
-RailsPress Agent checkout.
+RailsPress Agent installation.

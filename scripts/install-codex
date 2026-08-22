@@ -3,10 +3,8 @@ set -e
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
-SKILLS_DIR="${CODEX_HOME:-$HOME/.codex}/skills"
 
-exec "$SCRIPT_DIR/install-skill" \
-  "Codex" \
-  "$ROOT_DIR" \
-  "$ROOT_DIR/adapters/codex/railspress" \
-  "$SKILLS_DIR/railspress"
+if [ -f "$ROOT_DIR/release.json" ]; then
+  exec "$ROOT_DIR/bin/railspress-agent" install codex
+fi
+exec "$ROOT_DIR/bin/railspress-agent" install codex --source "$ROOT_DIR"

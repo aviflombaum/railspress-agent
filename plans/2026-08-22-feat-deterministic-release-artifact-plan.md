@@ -1,7 +1,7 @@
 ---
 title: "feat: build deterministic release artifacts"
 type: feat
-status: planned
+status: completed
 date: 2026-08-22
 depends_on:
   - 2026-08-22-feat-distribution-contract-plan.md
@@ -99,15 +99,15 @@ succeed. Post-extraction validation runs before activation.
 
 ## Acceptance Criteria
 
-- [ ] Exact version/tag/commit alignment is required for a release build.
-- [ ] Two builds of one commit produce the same archive SHA-256.
-- [ ] The archive uses one expected root and only allowlisted files.
-- [ ] Packaged execution requires Ruby standard library but not Bundler or Git.
-- [ ] SHA256SUMS contains one normalized, unambiguous archive entry.
-- [ ] Traversal, absolute path, duplicate, link escape, special-file, and manifest mismatch fixtures fail closed.
-- [ ] Credentials, bindings, project manifests, test files, and local build state cannot enter the artifact.
-- [ ] macOS `bsdtar` and Linux GNU tar can extract the validated archive.
-- [ ] Failed builds leave no partial release asset in `dist/`.
+- [x] Exact version/tag/commit alignment is required for a release build.
+- [x] Two builds of one commit produce the same archive SHA-256.
+- [x] The archive uses one expected root and only allowlisted files.
+- [x] Packaged execution requires Ruby standard library but not Bundler or Git.
+- [x] SHA256SUMS contains one normalized, unambiguous archive entry.
+- [x] Traversal, absolute path, duplicate, link escape, special-file, and manifest mismatch fixtures fail closed.
+- [x] Credentials, bindings, project manifests, test files, and local build state cannot enter the artifact.
+- [x] macOS `bsdtar` and Linux GNU tar can extract the validated archive.
+- [x] Failed builds leave no partial release asset in `dist/`.
 
 ## Risks
 
@@ -122,4 +122,3 @@ succeed. Post-extraction validation runs before activation.
 - [GitHub release assets](https://docs.github.com/en/rest/releases/assets?apiVersion=2026-03-10)
 - [GNU tar archive extraction considerations](https://www.gnu.org/software/tar/manual/html_node/extract.html)
 - [GitHub release integrity verification](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/verify-release-integrity)
-

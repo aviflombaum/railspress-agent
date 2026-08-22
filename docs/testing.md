@@ -1,0 +1,143 @@
+# Testing RailsPress Agent
+
+The test suite isolates filesystem state and avoids production network calls.
+Install development dependencies before running it:
+
+```sh
+bundle install
+```
+
+## Fast Suite
+
+Run unit, credential, lifecycle, archive, installer, documentation, and hygiene
+tests:
+
+```sh
+bundle exec rake test:fast
+```
+
+Run the normal complete suite:
+
+```sh
+bundle exec rake test:all
+```
+
+The ordinary contract flow skips its live engine case unless explicitly
+enabled. CI runs supported Ruby versions on fixed Ubuntu and macOS runners.
+
+## Local Engine Source Contract
+
+The default sibling layout is:
+
+```text
+RailsPress/
+├── railspress-agent/
+└── railspress-engine/
+    └── railspress/
+```
+
+Run the pinned source contract from `railspress-agent`:
+
+```sh
+RAILSPRESS_ENGINE_PATH=../railspress-engine/railspress \
+  bundle exec rake test:contract
+```
+
+The contract verifies the audited engine commit, routes, `/prime` capabilities,
+endpoint inventory, and import behavior. An engine commit change requires an
+intentional compatibility audit before updating `test/fixtures/engine_contract.json`.
+
+## Live Local Engine Flow
+
+Opt into the real engine integration:
+
+```sh
+RAILSPRESS_LIVE_ENGINE=1 \
+RAILSPRESS_ENGINE_PATH=../railspress-engine/railspress \
+  bundle exec rake test:live
+```
+
+This flow exercises:
+
+```text
+bootstrap issuance
+  -> API-key exchange
+  -> stdin-only token persistence
+  -> authenticated GET /prime
+```
+
+The test creates a temporary `HOME` and SQLite database. It never reads or
+writes real tokens, bindings, or the engine database. It also verifies that
+the engine checkout's Git-visible state remains unchanged.
+
+## Distribution Checks
+
+Run the focused distribution contract suite:
+
+```sh
+bundle exec rake test:distribution
+```
+
+Build an unpublished deterministic artifact without requiring a release tag:
+
+```sh
+scripts/build-release --dev --output /tmp/railspress-agent-dist
+```
+
+The output contains:
+
+```text
+railspress-agent.tar.gz
+SHA256SUMS
+release.json
+```
+
+Run shell and repository checks locally:
+
+```sh
+sh -n install.sh
+sh -n scripts/install-all
+sh -n scripts/install-codex
+sh -n scripts/install-claude
+git diff --check
+```
+
+Release builds require a clean checkout whose exact tag matches `VERSION`.
+They package only the runtime allowlist and canonical public documentation.
+
+## External Channel Probes
+
+Ordinary tests never contact GitHub Releases or `agents.railspress.org`.
+Enable external probes only after both channels are public.
+
+Set the repository variable `RAILSPRESS_PUBLIC_DISTRIBUTION_ENABLED=true` to
+make scheduled and manually dispatched CI runs execute the required public
+channel checks. The local equivalent is:
+
+```sh
+RAILSPRESS_PUBLIC_PROBE=1 scripts/check-public-installer
+```
+
+The domain probe must verify:
+
+- direct HTTPS `200` for `/install.sh`;
+- `text/plain` content and the expected POSIX shebang;
+- HSTS and documented cache behavior;
+- byte parity with the reviewed repository installer;
+- a non-HTML failure response for missing script paths.
+
+Release probes must download one exact tag, verify checksums and attestations,
+and confirm the packaged CLI version. A public release workflow must never
+silently skip its required engine or published-asset checks.
+
+## Release Checklist
+
+Run this minimum local gate before tagging:
+
+```sh
+bundle exec rake test:all
+RAILSPRESS_ENGINE_PATH=../railspress-engine/railspress \
+  bundle exec rake test:contract
+```
+
+Then follow the complete [release runbook](releasing.md).

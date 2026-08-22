@@ -17,10 +17,12 @@ location and follow [project discovery](project-configuration.md#discovery).
 Stop when any connection value is ambiguous.
 
 Before sending the bootstrap bearer credential, run
-`scripts/check-project-config`. A returning project must match its owner-only,
-non-secret binding under `$HOME/.railspress/bindings/`. On first use, display
-the host, API base, and token path and obtain explicit approval before running
-`scripts/trust-project-config`. If a binding differs, stop and obtain separate
+`"$HOME/.railspress/bin/railspress-agent" config check`. A returning project
+must match its owner-only, non-secret binding under
+`$HOME/.railspress/bindings/`. On first use, display the host, API base, and
+token path and obtain explicit approval before running
+`"$HOME/.railspress/bin/railspress-agent" config trust`. If a binding differs,
+stop and obtain separate
 explicit approval before `--replace`; never replace it automatically. The
 binding contains no token and remains outside the repository.
 
@@ -54,7 +56,7 @@ over standard input:
 
 ```sh
 printf '%s\n' "$RAILSPRESS_TOKEN" \
-  | "$HOME/.railspress/agent/scripts/store-token" "$RAILSPRESS_TOKEN_FILE"
+  | "$HOME/.railspress/bin/railspress-agent" token store "$RAILSPRESS_TOKEN_FILE"
 ```
 
 The destination must be the manifest/admin-provided path under

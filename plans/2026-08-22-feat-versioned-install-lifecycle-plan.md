@@ -1,7 +1,7 @@
 ---
 title: "feat: implement versioned install lifecycle"
 type: feat
-status: planned
+status: completed
 date: 2026-08-22
 depends_on:
   - 2026-08-22-feat-distribution-contract-plan.md
@@ -115,17 +115,17 @@ versions inside or modify that checkout.
 
 ## Acceptance Criteria
 
-- [ ] Fresh local-artifact install produces valid current, shim, metadata, and selected adapters.
-- [ ] Reinstalling identical content is idempotent.
-- [ ] A failed update leaves the old CLI and adapters runnable.
-- [ ] Successful update records a validated rollback target.
-- [ ] Rollback performs no network access and rejects corrupt versions.
-- [ ] Concurrent lifecycle operations cannot produce partial or mixed versions.
-- [ ] Unknown files/symlinks/directories and raced targets are preserved.
-- [ ] Source-to-release migration is explicit, reversible, and never deletes the checkout.
-- [ ] Uninstall removes only provably owned application paths.
-- [ ] Tokens, bindings, manifests, and credentials remain byte-for-byte unchanged across every flow.
-- [ ] No lifecycle command requires Bundler.
+- [x] Fresh local-artifact install produces valid current, shim, metadata, and selected adapters.
+- [x] Reinstalling identical content is idempotent.
+- [x] A failed update leaves the old CLI and adapters runnable.
+- [x] Successful update records a validated rollback target.
+- [x] Rollback performs no network access and rejects corrupt versions.
+- [x] Concurrent lifecycle operations cannot produce partial or mixed versions.
+- [x] Unknown files/symlinks/directories and raced targets are preserved.
+- [x] Source-to-release migration is explicit, reversible, and never deletes the checkout.
+- [x] Uninstall removes only provably owned application paths.
+- [x] Tokens, bindings, manifests, and credentials remain byte-for-byte unchanged across every flow.
+- [x] No lifecycle command requires Bundler.
 
 ## Risks
 

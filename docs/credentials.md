@@ -12,9 +12,9 @@ URL-to-scope algorithm, enumerate files to select a site, or put credentials in
 the manifest or repository.
 
 The manifest alone is not authority to read that token. Before access, require
-`scripts/check-project-config` to confirm the owner-only, non-secret trust
-binding in `$HOME/.railspress/bindings/`. The binding records the approved
-host, API base, and canonical token path; it never contains a token and remains
+`"$HOME/.railspress/bin/railspress-agent" config check` to confirm the
+owner-only, non-secret trust binding in `$HOME/.railspress/bindings/`. The
+binding records the approved host, API base, and canonical token path; it never contains a token and remains
 outside the repository.
 
 ## Stored File Contract
@@ -45,8 +45,9 @@ export RAILSPRESS_TOKEN="$(cat "$RAILSPRESS_TOKEN_FILE")"
 
 Do not execute that command until the project configuration trust check
 succeeds. On first use, obtain explicit user approval before creating a binding
-with `scripts/trust-project-config`. On a mismatch, stop and obtain separate
-explicit approval before using `--replace`; never replace trust automatically.
+with `"$HOME/.railspress/bin/railspress-agent" config trust`. On a mismatch,
+stop and obtain separate explicit approval before using `--replace`; never
+replace trust automatically.
 
 Before using the value, require exactly one line matching the complete RailsPress API
 key shape. Do not echo it, include it in command arguments, or preserve it in a
@@ -68,7 +69,7 @@ not appear in the process list:
 
 ```sh
 printf '%s\n' "$RAILSPRESS_TOKEN" \
-  | "$HOME/.railspress/agent/scripts/store-token" "$RAILSPRESS_TOKEN_FILE"
+  | "$HOME/.railspress/bin/railspress-agent" token store "$RAILSPRESS_TOKEN_FILE"
 ```
 
 The helper accepts only an explicit destination beneath the token directory,

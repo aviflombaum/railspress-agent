@@ -1,105 +1,184 @@
 # RailsPress Agent
 
-RailsPress Agent is a cross-agent instruction kit for assistants that publish
-through the RailsPress API. It provides a generic installed skill while keeping
-each site's configuration and credentials outside that skill.
+RailsPress Agent gives coding agents safe access to the RailsPress API.
+
+It installs generic Codex and Claude skills. Project configuration and secrets
+stay outside those skills.
+
+## Installation
+
+RailsPress Agent supports macOS and Linux. The first release requires Ruby
+3.3 or newer, curl 8.4 or newer, and `tar`. Installed commands need only Ruby's standard
+library. Bundler is not required after installation.
+
+Install the latest stable release:
+
+```sh
+curl --proto '=https' --tlsv1.2 -fsS \
+  https://agents.railspress.org/install.sh | sh
+```
+
+Prefer reviewing remote scripts first? Download and inspect the installer:
+
+```sh
+curl --proto '=https' --tlsv1.2 -fsS \
+  -o railspress-install.sh \
+  https://agents.railspress.org/install.sh
+less railspress-install.sh
+sh railspress-install.sh
+```
+
+Pin a release and select one adapter:
+
+```sh
+curl --proto '=https' --tlsv1.2 -fsS \
+  https://agents.railspress.org/install.sh | \
+  sh -s -- --version 0.1.0 --codex
+```
+
+Use `--claude` or `--all` for other adapter selections. Use `--no-adapters`
+for a core-only migration. Without a selector, the installer activates every
+detected supported runtime.
+
+The installer never uses `sudo`. It never changes shell startup files. Add the
+stable command directory to your current shell when needed:
+
+```sh
+export PATH="$HOME/.railspress/bin:$PATH"
+```
+
+See [Installation and lifecycle](docs/installation.md) for paths, migration,
+verification, rollback, and uninstall behavior.
+
+## Quick Start
+
+Check the installation:
+
+```sh
+railspress-agent version
+railspress-agent doctor
+```
+
+Copy [the manifest template](templates/RAILSPRESS.md) into your publishing
+project. Fill its values from RailsPress admin instructions.
+
+Validate the project configuration:
+
+```sh
+railspress-agent config check --start /path/to/project
+```
+
+First use requires explicit approval before creating a local trust binding:
+
+```sh
+railspress-agent config trust --start /path/to/project
+```
+
+Never automate `--replace`. Review changed host, API base, and token path
+values before replacing a binding.
 
 ## Configuration Model
 
-RailsPress uses two locations with different responsibilities:
+RailsPress separates commit-safe configuration, trust, and credentials:
 
-- A project's commit-safe `RAILSPRESS.md` identifies its public `host`, exact
-  mounted `api_base`, and engine-generated `token_file` path.
-- `$HOME/.railspress/tokens/<scope>` contains one raw API token for that site.
-  It is outside the repository and readable only by its owner.
-- `$HOME/.railspress/bindings/` contains owner-only, non-secret trust records
-  that bind each token path to its approved host and API base.
+- `RAILSPRESS.md` defines the public host, API base, and token path.
+- `$HOME/.railspress/tokens/<scope>` stores one raw site API token.
+- `$HOME/.railspress/bindings/` stores owner-only, non-secret trust records.
 
-The manifest never contains a bearer token, bootstrap token, or authorization
-header. The installed skill never contains a hostname or individual-site
-configuration. See [Project configuration](docs/project-configuration.md) and
+The manifest and installed skill never contain bearer or bootstrap tokens.
+See [Project configuration](docs/project-configuration.md) and
 [Credentials](docs/credentials.md).
 
-## Install
-
-Clone the repository:
-
-```sh
-git clone git@github.com:aviflombaum/railspress-agent.git "$HOME/.railspress/agent"
-```
-
-Install the adapter for the agent runtime you use:
-
-```sh
-"$HOME/.railspress/agent/scripts/install-codex"
-"$HOME/.railspress/agent/scripts/install-claude"
-```
-
-Or install all supported adapters:
-
-```sh
-"$HOME/.railspress/agent/scripts/install-all"
-```
-
-The installers create symlinks from this checkout into the local agent skill
-directory.
-
-## Configure a Project
-
-Copy [the manifest template](templates/RAILSPRESS.md) into the project that
-will publish through RailsPress. Fill its fields from the RailsPress admin
-instructions; in particular, do not derive the token filename yourself.
-
-When an agent starts in that project, it discovers `RAILSPRESS.md` and runs
-`scripts/check-project-config`. Before the token is read or any bearer
-credential is sent, the manifest must match its local trust binding. First use
-or changed values require explicit user approval through
-`scripts/trust-project-config`; replacement is never automatic. The agent then
-reads the site-scoped token as data and calls `${api_base}/prime`. If no
-manifest is available, the skill asks for the Rails app location instead of
-guessing a site or trying unrelated credentials.
-
-Remote API URLs must use HTTPS. Explicit loopback development URLs may use
-HTTP. Authenticated requests never follow redirects or forward
-`Authorization` to a redirected destination.
-
-For a new integration, either store an admin-issued API key or exchange a
-one-time bootstrap key. Bootstrap values remain transient; only the resulting
-API key is stored. See [Bootstrap onboarding](docs/bootstrap.md).
-
-## API Coverage
-
-The protocol is capability-driven and currently covers:
-
-- post list/read/create/update/delete with draft-safe publishing
-- explicit HTML, Markdown, plain text, and server-detected content formats
-- inline Action Text assets
-- feature-gated header images, galleries, focal points, and image contexts
-- asynchronous Markdown, text, and ZIP imports
-- categories and tags
-- authentication, validation, mount, and unknown-outcome diagnostics
-
 Agents call `/prime` before writes and use its mount-aware endpoint paths.
-Optional fields are additive, so an older compatible v1 server can still
-support baseline post operations. The canonical behavior is in
-[Agent protocol](docs/agent-protocol.md).
+Drafts remain the default. Publishing and deletion always require explicit
+authority. See the canonical [Agent protocol](docs/agent-protocol.md).
 
-## Legacy Credential Migration
+## Lifecycle
 
-Existing users of the former flat token file should follow the manual,
-verification-first [legacy credential migration](docs/legacy-credential-migration.md).
-The agent never sources or bulk-converts the old file.
+Use the stable command for maintenance:
+
+```sh
+railspress-agent doctor
+railspress-agent update
+railspress-agent update --version 0.1.0
+railspress-agent rollback
+railspress-agent uninstall --dry-run
+railspress-agent uninstall
+```
+
+Uninstall removes only managed application files and adapter links. It
+preserves tokens, bindings, project manifests, and source checkouts.
+
+## Install from Source
+
+Clone outside the release installation root:
+
+```sh
+git clone https://github.com/aviflombaum/railspress-agent.git \
+  "$HOME/src/railspress-agent"
+cd "$HOME/src/railspress-agent"
+scripts/install-all
+```
+
+Use `scripts/install-codex` or `scripts/install-claude` for one runtime.
+Source adapters link directly to the checkout and follow local edits.
+
+Do not clone into `$HOME/.railspress/agent`. That path belongs to versioned
+release installations. See [Source and release migration](docs/installation.md#source-and-release-migration)
+before switching installation modes.
+
+## Development
+
+Install test dependencies:
+
+```sh
+bundle install
+bundle exec rake test:all
+```
+
+Run the opt-in live integration against a sibling engine checkout:
+
+```sh
+RAILSPRESS_LIVE_ENGINE=1 \
+RAILSPRESS_ENGINE_PATH=../railspress-engine/railspress \
+  bundle exec rake test:live
+```
+
+The live test uses a temporary home and SQLite database. It never reads real
+RailsPress credentials. See [Testing](docs/testing.md) for all local and CI
+workflows.
+
+## Release Security
+
+Public installation uses prepared GitHub Release assets, not branch archives.
+The installer resolves an exact stable version before downloading code. It
+verifies `SHA256SUMS` before archive extraction or execution.
+
+Checksums detect corruption from the release channel. GitHub attestations add
+publisher provenance for immutable release assets. See
+[Release verification](docs/installation.md#verify-a-release) and the
+[maintainer release runbook](docs/releasing.md).
 
 ## Repository Layout
 
-- `AGENTS.md` is the vendor-neutral instruction entrypoint.
-- `docs/` contains the canonical configuration, credential, and API protocol.
-- `templates/RAILSPRESS.md` is the secret-free project manifest template.
-- `adapters/codex/railspress/SKILL.md` is the generic Codex skill source.
-- `adapters/claude/railspress/SKILL.md` is the generic Claude skill source.
-- `scripts/store-token` atomically stores one site-scoped API token.
-- `scripts/check-project-config` discovers, validates, and checks local trust
-  for `RAILSPRESS.md`.
-- `scripts/trust-project-config` creates or explicitly replaces the non-secret
-  owner-only local trust binding.
-- Other `scripts/` entries install the adapters.
+- `AGENTS.md` provides vendor-neutral RailsPress instructions.
+- `docs/agent-protocol.md` defines the API workflow.
+- `docs/project-configuration.md` defines `RAILSPRESS.md` discovery and trust.
+- `docs/credentials.md` defines credential storage and permissions.
+- `docs/bootstrap.md` defines one-time bootstrap exchange.
+- `adapters/codex/railspress/SKILL.md` provides the generic Codex skill.
+- `adapters/claude/railspress/SKILL.md` provides the generic Claude skill.
+- `bin/railspress-agent` provides the stable lifecycle command.
+- `scripts/store-token` stores a site-scoped API token atomically.
+- `scripts/check-project-config` retains the configuration compatibility entrypoint.
+- `scripts/trust-project-config` retains the trust compatibility entrypoint.
+- `scripts/build-release` builds the prepared release asset set.
+
+## Contributing
+
+Create focused changes and run `bundle exec rake test:all`. Include tests for
+behavior changes. Run the local engine contract when API behavior changes.
+
+## License
+
+RailsPress Agent is available under the [MIT License](LICENSE).

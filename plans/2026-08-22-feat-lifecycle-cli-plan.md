@@ -1,7 +1,7 @@
 ---
 title: "feat: add the RailsPress Agent lifecycle CLI"
 type: feat
-status: planned
+status: completed
 date: 2026-08-22
 depends_on:
   - 2026-08-22-feat-distribution-contract-plan.md
@@ -130,16 +130,16 @@ machine-readable JSON.
 
 ## Acceptance Criteria
 
-- [ ] The complete command tree has deterministic help and usage errors.
-- [ ] `version` matches the authoritative release version.
-- [ ] Release and source adapter installs are idempotent and never overwrite unknown targets.
-- [ ] Config/trust exit codes and JSON outputs remain compatible.
-- [ ] `token store` reads only stdin and never emits a token.
-- [ ] `doctor` is read-only, offline, secret-free, and distinguishes install modes.
-- [ ] Dry-run leaves a before/after filesystem snapshot unchanged.
-- [ ] Installed skills no longer depend on an unspecified checkout-relative script path.
-- [ ] Existing script entrypoints pass their original contract tests.
-- [ ] Command tests cover paths with spaces, missing HOME/Ruby state, concurrent installs, and malformed options.
+- [x] The complete command tree has deterministic help and usage errors.
+- [x] `version` matches the authoritative release version.
+- [x] Release and source adapter installs are idempotent and never overwrite unknown targets.
+- [x] Config/trust exit codes and JSON outputs remain compatible.
+- [x] `token store` reads only stdin and never emits a token.
+- [x] `doctor` is read-only, offline, secret-free, and distinguishes install modes.
+- [x] Dry-run leaves a before/after filesystem snapshot unchanged.
+- [x] Installed skills no longer depend on an unspecified checkout-relative script path.
+- [x] Existing script entrypoints pass their original contract tests.
+- [x] Command tests cover paths with spaces, missing HOME/Ruby state, concurrent installs, and malformed options.
 
 ## Risks
 

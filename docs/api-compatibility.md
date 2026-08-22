@@ -51,4 +51,5 @@ For each RailsPress release:
    suite.
 
 Use `bundle exec rake test:contract` for the fast contract suite and
-`bundle exec rake test:all` before release.
+`bundle exec rake test:all` before release. Follow [Testing](testing.md) for the
+explicit engine path and opt-in live bootstrap-to-`/prime` flow.

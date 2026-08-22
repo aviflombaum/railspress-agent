@@ -1,7 +1,7 @@
 ---
 title: "feat: publish the public bootstrap installer"
 type: feat
-status: planned
+status: in_progress
 date: 2026-08-22
 depends_on:
   - 2026-08-22-feat-distribution-contract-plan.md
@@ -174,16 +174,16 @@ versioned lifecycle plan owns only verified local-artifact state transitions.
 ## Acceptance Criteria
 
 - [ ] Bootstrap source is POSIX `sh`, ShellCheck-clean, small, and independently auditable.
-- [ ] Latest resolves once to an exact stable SemVer release.
-- [ ] Explicit versions never fall back or silently upgrade/downgrade.
-- [ ] No archive content executes before checksum verification.
-- [ ] Redirects are bounded, HTTPS-only, unauthenticated, and host-validated.
-- [ ] Missing prerequisites fail before durable mutation with actionable output.
-- [ ] Dry-run changes no durable file and prints the exact planned operations.
-- [ ] Piped execution never prompts on stdin.
-- [ ] Shell profiles, tokens, bindings, and project manifests remain untouched.
+- [x] Latest resolves once to an exact stable SemVer release.
+- [x] Explicit versions never fall back or silently upgrade/downgrade.
+- [x] No archive content executes before checksum verification.
+- [x] Redirects are bounded, HTTPS-only, unauthenticated, and host-validated.
+- [x] Missing prerequisites fail before durable mutation with actionable output.
+- [x] Dry-run changes no durable file and prints the exact planned operations.
+- [x] Piped execution never prompts on stdin.
+- [x] Shell profiles, tokens, bindings, and project manifests remain untouched.
 - [ ] Domain endpoint has tested byte parity, status, MIME type, cache, TLS, and non-HTML fallback behavior.
-- [ ] Source and release installation conflicts receive an explicit migration path.
+- [x] Source and release installation conflicts receive an explicit migration path.
 
 ## Risks
 

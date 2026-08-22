@@ -16,6 +16,12 @@ class RepositoryHygieneTest < Minitest::Test
       install-all install-codex install-claude store-token check-project-config
       trust-project-config
     ].map { |name| ROOT.join("scripts", name) }
+    scripts.concat([
+      ROOT.join("install.sh"),
+      ROOT.join("bin", "railspress-agent"),
+      ROOT.join("scripts", "build-release"),
+      ROOT.join("scripts", "check-public-installer")
+    ])
 
     scripts.each do |script|
       assert script.exist?, "missing required script #{script.relative_path_from(ROOT)}"
@@ -27,6 +33,10 @@ class RepositoryHygieneTest < Minitest::Test
         result = run_command("sh", "-n", script, home:)
         assert result.success?, "shell syntax error in #{script.relative_path_from(ROOT)}: #{result.stderr}"
       end
+    end
+    Dir.mktmpdir("railspress-shell-syntax-") do |home|
+      result = run_command("sh", "-n", ROOT.join("install.sh"), home:)
+      assert result.success?, "shell syntax error in install.sh: #{result.stderr}"
     end
   end
 
@@ -66,7 +76,8 @@ class RepositoryHygieneTest < Minitest::Test
 
     installable.each do |path|
       path.read.scan(host_pattern).flatten.each do |host|
-        allowed = host == "localhost" || host.end_with?(".test", ".example", ".invalid", "example.com", "example.org")
+        distribution_hosts = %w[agents.railspress.org github.com]
+        allowed = distribution_hosts.include?(host) || host == "localhost" || host.end_with?(".test", ".example", ".invalid", "example.com", "example.org")
         assert allowed, "non-placeholder host #{host} in #{path.relative_path_from(ROOT)}"
       end
     end

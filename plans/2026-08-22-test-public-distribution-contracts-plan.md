@@ -1,7 +1,7 @@
 ---
 title: "test: validate public distribution and documentation"
 type: test
-status: planned
+status: in_progress
 date: 2026-08-22
 depends_on:
   - 2026-08-22-feat-distribution-contract-plan.md
@@ -141,19 +141,19 @@ Threat-model at minimum:
 
 ## Acceptance Criteria
 
-- [ ] Fast tests cover version, metadata, archive, CLI, link, URL, and docs contracts.
-- [ ] Fault injection proves old or new complete state, never partial active state.
-- [ ] Concurrent mutations serialize and converge safely.
-- [ ] Dry-run performs zero durable writes.
-- [ ] Every negative network/archive case fails closed before activation.
+- [x] Fast tests cover version, metadata, archive, CLI, link, URL, and docs contracts.
+- [x] Fault injection proves old or new complete state, never partial active state.
+- [x] Concurrent mutations serialize and converge safely.
+- [x] Dry-run performs zero durable writes.
+- [x] Every negative network/archive case fails closed before activation.
 - [ ] Ubuntu and macOS artifact installations pass from the same archive.
-- [ ] Ruby 3.3 and current Ruby tests pass; installed artifact needs no Bundler.
-- [ ] Public docs cover convenience, inspect-first, pinned, lifecycle, verification, source, and migration flows.
-- [ ] Documentation examples are executable contract fixtures where practical.
-- [ ] Token/binding/manifest/source/shell-profile sentinels remain byte-identical.
-- [ ] Release and external probes cannot silently skip once public distribution is enabled.
-- [ ] Independent security review has no unresolved Critical or High findings.
-- [ ] Release runbook includes immutable bad-release recovery.
+- [x] Ruby 3.3 and current Ruby tests pass; installed artifact needs no Bundler.
+- [x] Public docs cover convenience, inspect-first, pinned, lifecycle, verification, source, and migration flows.
+- [x] Documentation examples are executable contract fixtures where practical.
+- [x] Token/binding/manifest/source/shell-profile sentinels remain byte-identical.
+- [x] Release and external probes cannot silently skip once public distribution is enabled.
+- [x] Independent security review has no unresolved Critical or High findings.
+- [x] Release runbook includes immutable bad-release recovery.
 
 ## References
 
@@ -161,4 +161,3 @@ Threat-model at minimum:
 - `test/support/installer_contract.rb`
 - `.github/workflows/test.yml`
 - [Secure use of GitHub Actions](https://docs.github.com/en/actions/reference/security/secure-use)
-

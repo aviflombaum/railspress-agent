@@ -1,0 +1,30 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "optparse"
+
+root = File.expand_path("..", __dir__)
+$LOAD_PATH.unshift File.join(root, "lib")
+require "railspress_agent"
+
+options = { output: File.join(root, "dist"), release: true }
+parser = OptionParser.new do |opts|
+  opts.banner = "usage: build-release [--dev] [--output DIR]"
+  opts.on("--dev") { options[:release] = false }
+  opts.on("--output DIR") { |value| options[:output] = File.expand_path(value) }
+end
+parser.parse!(ARGV)
+abort parser.to_s unless ARGV.empty?
+
+commit = `git -C #{Shellwords.escape(root)} rev-parse HEAD`.strip
+abort "cannot resolve source commit" unless $?.success? && commit.match?(/\A[a-f0-9]{40}\z/)
+
+result = RailspressAgent::Archive.build(
+  source_root: root,
+  output_directory: options[:output],
+  version: RailspressAgent::VERSION,
+  commit:,
+  release: options[:release]
+)
+puts result.fetch(:archive)
+puts result.fetch(:sha256)

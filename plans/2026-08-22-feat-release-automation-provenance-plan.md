@@ -1,7 +1,7 @@
 ---
 title: "feat: automate immutable releases and provenance"
 type: feat
-status: planned
+status: in_progress
 date: 2026-08-22
 depends_on:
   - 2026-08-22-feat-distribution-contract-plan.md
@@ -108,18 +108,18 @@ not described as installable or verified runtime artifacts.
 
 ## Acceptance Criteria
 
-- [ ] Non-SemVer or version-mismatched tags cannot publish.
-- [ ] Release CI hard-fails if the required engine contract cannot run.
-- [ ] One exact artifact passes Ubuntu and macOS smoke tests; jobs do not rebuild it.
-- [ ] Repeated builds from the same commit have the same digest.
-- [ ] All actions are full-SHA pinned and workflow permissions are least-privilege.
+- [x] Non-SemVer or version-mismatched tags cannot publish.
+- [x] Release CI hard-fails if the required engine contract cannot run.
+- [x] One exact artifact passes Ubuntu and macOS smoke tests; jobs do not rebuild it.
+- [x] Repeated builds from the same commit have the same digest.
+- [x] All actions are full-SHA pinned and workflow permissions are least-privilege.
 - [ ] Current `actions/attest` provenance is generated and verifiable.
-- [ ] Draft contains the complete asset set and every digest verifies before publication.
+- [x] Draft contains the complete asset set and every digest verifies before publication.
 - [ ] Published release is marked immutable and tag/assets cannot be replaced.
 - [ ] `gh release verify`, `gh release verify-asset`, and `gh attestation verify`
   instructions work for the published archive.
-- [ ] Pipeline reruns cannot mutate an existing immutable version.
-- [ ] A failed pipeline cannot update the public latest installation path.
+- [x] Pipeline reruns cannot mutate an existing immutable version.
+- [x] A failed pipeline cannot update the public latest installation path.
 
 ## Risks
 
@@ -137,4 +137,3 @@ not described as installable or verified runtime artifacts.
 - [GitHub Actions workflow permissions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
 - [`gh release create`](https://cli.github.com/manual/gh_release_create)
 - [`gh release verify-asset`](https://cli.github.com/manual/gh_release_verify-asset)
-

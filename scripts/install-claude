@@ -3,10 +3,8 @@ set -e
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
-SKILLS_DIR="${CLAUDE_HOME:-$HOME/.claude}/skills"
 
-exec "$SCRIPT_DIR/install-skill" \
-  "Claude" \
-  "$ROOT_DIR" \
-  "$ROOT_DIR/adapters/claude/railspress" \
-  "$SKILLS_DIR/railspress"
+if [ -f "$ROOT_DIR/release.json" ]; then
+  exec "$ROOT_DIR/bin/railspress-agent" install claude
+fi
+exec "$ROOT_DIR/bin/railspress-agent" install claude --source "$ROOT_DIR"

@@ -79,16 +79,18 @@ Before using a manifest:
 Verification with `${api_base}/prime` is still mandatory: syntax validation
 cannot detect a stale public URL or changed mount.
 
-Run `scripts/check-project-config [--start DIR]` for discovery, validation, and
-trust verification. It succeeds only when an owner-only binding beneath
+Run `"$HOME/.railspress/bin/railspress-agent" config check` for discovery,
+validation, and trust verification. Add `--start DIR` to select the starting
+directory. It succeeds only when an owner-only binding beneath
 `$HOME/.railspress/bindings/` exactly matches the normalized `host`,
 `api_base`, and token path. The binding is JSON metadata, contains no token,
 and stays outside the repository.
 
 On first use, show those three values to the user and obtain explicit approval
-before running `scripts/trust-project-config [--start DIR]`. If the checker
-reports a mismatch, stop and explain both the configuration change and the
-credential-disclosure risk. Run `scripts/trust-project-config --replace` only
+before running `"$HOME/.railspress/bin/railspress-agent" config trust`. Add
+`--start DIR` when needed. If the checker reports a mismatch, stop and explain
+both the configuration change and the credential-disclosure risk. Run
+`"$HOME/.railspress/bin/railspress-agent" config trust --replace` only
 after separate, explicit approval of the changed values; never select
 `--replace` automatically. Do not read the token file or send either an API or
 bootstrap bearer credential until the checker succeeds.

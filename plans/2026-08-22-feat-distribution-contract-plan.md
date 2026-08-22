@@ -1,7 +1,7 @@
 ---
 title: "feat: define the public distribution contract"
 type: feat
-status: planned
+status: completed
 date: 2026-08-22
 depends_on: []
 ---
@@ -42,8 +42,8 @@ $HOME/.railspress/
 │   ├── versions/<version>/
 │   ├── current -> versions/<version>
 │   ├── previous -> versions/<version>     # optional rollback pointer
-│   ├── install.json                       # non-secret ownership metadata
-│   └── install.lock
+│   └── install.json                       # non-secret ownership metadata
+├── agent.lock                             # persistent cross-lifecycle mutex
 ├── bin/
 │   └── railspress-agent                   # stable shim into agent/current
 ├── tokens/                                # existing user data
@@ -117,16 +117,16 @@ $HOME/.railspress/
 
 ## Acceptance Criteria
 
-- [ ] One code-defined SemVer value drives CLI, archive, tag, and documentation checks.
-- [ ] Release and source installation states are machine-detectable.
-- [ ] The application/data ownership boundary is documented and tested.
-- [ ] Archive names, top-level root, checksum file, and manifest schema are fixed.
-- [ ] Repository/domain coordinates have one authoritative source.
-- [ ] Ruby, OS, shell, curl, tar, and checksum prerequisites are explicit.
-- [ ] Existing `$HOME/.railspress/agent` Git checkouts are detected without mutation.
-- [ ] Package management never accepts metadata-controlled arbitrary deletion paths.
-- [ ] Invalid paths, unsafe metadata, and token-shaped metadata are rejected.
-- [ ] No implementation in this phase downloads or publishes anything.
+- [x] One code-defined SemVer value drives CLI, archive, tag, and documentation checks.
+- [x] Release and source installation states are machine-detectable.
+- [x] The application/data ownership boundary is documented and tested.
+- [x] Archive names, top-level root, checksum file, and manifest schema are fixed.
+- [x] Repository/domain coordinates have one authoritative source.
+- [x] Ruby, OS, shell, curl, tar, and checksum prerequisites are explicit.
+- [x] Existing `$HOME/.railspress/agent` Git checkouts are detected without mutation.
+- [x] Package management never accepts metadata-controlled arbitrary deletion paths.
+- [x] Invalid paths, unsafe metadata, and token-shaped metadata are rejected.
+- [x] No implementation in this phase downloads or publishes anything.
 
 ## Risks
 

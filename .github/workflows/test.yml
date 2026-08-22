@@ -17,10 +17,11 @@ permissions:
 
 jobs:
   fast:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-24.04, macos-15]
         ruby: ["3.3", "4.0"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,14 +35,36 @@ jobs:
         run: bundle exec rake test:fast
       - name: Check POSIX shell syntax
         run: |
+          sh -n install.sh
           for script in scripts/install-*; do
             if head -n 1 "$script" | grep -q 'sh$'; then sh -n "$script"; fi
           done
       - name: Run ShellCheck
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install --yes shellcheck=0.9.0-1
-          shellcheck scripts/install-all scripts/install-codex scripts/install-claude
+          shellcheck install.sh scripts/install-all scripts/install-codex scripts/install-claude
+
+  artifact:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+        with:
+          ruby-version: "3.3"
+      - name: Build the development artifact twice
+        run: |
+          scripts/build-release --dev --output "$RUNNER_TEMP/release-one"
+          scripts/build-release --dev --output "$RUNNER_TEMP/release-two"
+          cmp "$RUNNER_TEMP/release-one/railspress-agent.tar.gz" \
+            "$RUNNER_TEMP/release-two/railspress-agent.tar.gz"
+          cmp "$RUNNER_TEMP/release-one/SHA256SUMS" \
+            "$RUNNER_TEMP/release-two/SHA256SUMS"
+          cmp "$RUNNER_TEMP/release-one/release.json" \
+            "$RUNNER_TEMP/release-two/release.json"
 
   compatibility:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -85,3 +108,37 @@ jobs:
         run: bundle exec rake test:contract
         env:
           RAILSPRESS_ENGINE_PATH: ${{ github.workspace }}/railspress-engine
+
+  public-channel:
+    if: >-
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      vars.RAILSPRESS_PUBLIC_DISTRIBUTION_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+        with:
+          ruby-version: "3.3"
+      - name: Verify the hosted installer bytes and headers
+        env:
+          RAILSPRESS_PUBLIC_PROBE: "1"
+        run: scripts/check-public-installer
+      - name: Verify the exact public release and provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(tr -d '\n' < VERSION)
+          mkdir "$RUNNER_TEMP/public-release"
+          gh release verify "v$version" --repo "$GITHUB_REPOSITORY"
+          gh release download "v$version" \
+            --repo "$GITHUB_REPOSITORY" \
+            --dir "$RUNNER_TEMP/public-release"
+          gh release verify-asset "v$version" railspress-agent.tar.gz \
+            --repo "$GITHUB_REPOSITORY"
+          gh attestation verify "$RUNNER_TEMP/public-release/railspress-agent.tar.gz" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"

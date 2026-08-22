@@ -10,7 +10,8 @@ or bootstrap onboarding.
 - Before reading a token or sending a bearer credential, require a matching
   owner-only trust binding under `$HOME/.railspress/bindings/`. On first use or
   after configuration changes, show the values and obtain explicit user
-  approval before running `scripts/trust-project-config`. Never automatically
+  approval before running
+  `"$HOME/.railspress/bin/railspress-agent" config trust`. Never automatically
   pass `--replace`.
 - If no manifest is discoverable, ask where the Rails application that hosts
   RailsPress is located. Do not guess a site or scan credential files.
@@ -33,7 +34,8 @@ or bootstrap onboarding.
 2. Validate its `railspress.host`, `railspress.api_base`, and
    `railspress.token_file` fields. The token path must remain under
    `$HOME/.railspress/tokens/` and outside the checkout.
-3. Run `scripts/check-project-config`. If trust is missing or changed, obtain
+3. Run `"$HOME/.railspress/bin/railspress-agent" config check`. If trust is
+   missing or changed, obtain
    explicit approval for the displayed host, API base, and token path before
    creating or replacing the non-secret local binding.
 4. Require the managed token directories and token file to be owned by the

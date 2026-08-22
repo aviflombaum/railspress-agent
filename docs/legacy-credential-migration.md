@@ -3,16 +3,19 @@
 The previous agent kit used `~/.railspress_token`. Migrate it manually one
 project at a time; never source or bulk-convert it.
 
-1. Open the project's `RAILSPRESS.md` and run `scripts/check-project-config`.
+1. Open the project's `RAILSPRESS.md` and run
+   `"$HOME/.railspress/bin/railspress-agent" config check`.
    If trust is missing, explicitly approve its displayed host, API base, and
-   token path before running `scripts/trust-project-config`. Stop on a mismatch;
+   token path before running
+   `"$HOME/.railspress/bin/railspress-agent" config trust`.
+   Stop on a mismatch;
    never automatically use `--replace`.
 2. Only after trust succeeds, note the exact `token_file`, read the legacy file
    as plain text, and select the one assignment known to
    belong to this project. Do not execute the file.
 3. Extract only that assignment's API token into transient
    `RAILSPRESS_TOKEN` without printing it, then pipe it over standard input to
-   `scripts/store-token` with the manifest path.
+   `"$HOME/.railspress/bin/railspress-agent" token store` with the manifest path.
 4. Re-read the new file and verify `${api_base}/prime`.
 5. Only after verification, remove that one legacy assignment while preserving
    the other sites and a private rollback copy.

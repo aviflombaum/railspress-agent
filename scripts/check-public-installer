@@ -1,0 +1,40 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "net/http"
+require "openssl"
+require "uri"
+
+abort "set RAILSPRESS_PUBLIC_PROBE=1 to run the public network probe" unless ENV["RAILSPRESS_PUBLIC_PROBE"] == "1"
+
+root = File.expand_path("..", __dir__)
+expected = File.binread(File.join(root, "install.sh"))
+uri = URI("https://agents.railspress.org/install.sh")
+
+request = lambda do |target|
+  abort "probe target must use HTTPS" unless target.scheme == "https"
+  Net::HTTP.start(target.host, target.port, use_ssl: true, open_timeout: 10, read_timeout: 30) do |http|
+    http.request(Net::HTTP::Get.new(target.request_uri, { "User-Agent" => "railspress-agent-public-probe" }))
+  end
+rescue SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError => error
+  abort "public installer probe failed: #{error.message}"
+end
+
+response = request.call(uri)
+abort "expected direct HTTP 200, received #{response.code}" unless response.is_a?(Net::HTTPOK)
+content_type = response["content-type"].to_s.downcase
+abort "expected text/plain installer content" unless content_type.start_with?("text/plain")
+abort "public installer bytes differ from reviewed install.sh" unless response.body == expected
+abort "public installer is missing its POSIX shebang" unless response.body.start_with?("#!/bin/sh\n")
+abort "public installer response is missing HSTS" if response["strict-transport-security"].to_s.empty?
+cache_control = response["cache-control"].to_s.downcase
+abort "public installer response is missing cache policy" if cache_control.empty?
+abort "mutable installer must not be cached as immutable" if cache_control.include?("immutable")
+
+missing = uri.dup
+missing.path = "/.railspress-agent-missing-probe"
+missing_response = request.call(missing)
+abort "missing installer path returned success" if missing_response.is_a?(Net::HTTPSuccess)
+abort "missing installer path returned an HTML fallback" if missing_response["content-type"].to_s.downcase.start_with?("text/html")
+
+puts "Public installer channel matches the reviewed repository bytes."

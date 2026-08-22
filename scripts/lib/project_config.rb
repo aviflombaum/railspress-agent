@@ -29,11 +29,11 @@ module RailsPressProjectConfig
     result({ status: "error", errors: [usage] }, 64)
   end
 
-  def validate(start_argument)
+  def validate(start_argument, environment: ENV)
     start = File.expand_path(start_argument)
     return result({ status: "error", errors: ["start path is not a directory: #{start}"] }, 64) unless File.directory?(start)
 
-    home_value = ENV["HOME"]
+    home_value = environment["HOME"]
     unless home_value&.start_with?(File::SEPARATOR)
       return result({ status: "invalid", errors: ["HOME must be an absolute path"] }, 2)
     end
