@@ -61,6 +61,7 @@ jobs:
         run: npm ci --prefix deploy/installer
       - name: Test and bundle the installer Worker
         run: |
+          mkdir deploy/installer/public
           cp install.sh deploy/installer/public/install.sh
           npm test --prefix deploy/installer
           npm run check --prefix deploy/installer

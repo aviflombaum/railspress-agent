@@ -534,7 +534,7 @@ class BootstrapInstallerTest < Minitest::Test
   def without_executable(fixture, excluded)
     tools = fixture[:root].join("tools-without-#{excluded}")
     tools.mkpath
-    %w[id uname tar ruby env sed mktemp rm mkdir wc tr].each do |name|
+    %w[id uname tar gzip ruby env sed mktemp rm mkdir wc tr].each do |name|
       next if name == excluded
       File.symlink(find_executable(name), tools.join(name))
     end
