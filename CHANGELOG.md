@@ -3,6 +3,14 @@
 All notable RailsPress Agent changes are documented here. Releases follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.2 - 2026-08-22
+
+- Resolve and invoke RailsPress Engine's exact Bundler executable before the
+  live test switches to an isolated home, preserving both credential isolation
+  and reliable CI gem discovery.
+- Publish the complete 0.2 release after the immutable 0.2.1 tag stopped in CI
+  before creating a GitHub release or deploying the installer.
+
 ## 0.2.1 - 2026-08-22
 
 - Provision RailsPress Engine's locked Bundler and dependencies before live

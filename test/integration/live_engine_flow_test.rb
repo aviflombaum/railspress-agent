@@ -32,7 +32,7 @@ class LiveEngineFlowTest < Minitest::Test
 
         environment = engine_environment(home:, database:, bootstrap_file:)
         prepared = run_command(
-          "bundle", "_#{engine_bundler_version}_", "exec", "ruby", setup_script,
+          *engine_bundle_command, "exec", "ruby", setup_script,
           home:, chdir: @engine_path, env: environment
         )
         assert_no_secret_output(prepared)
@@ -112,6 +112,12 @@ class LiveEngineFlowTest < Minitest::Test
     version
   end
 
+  def engine_bundle_command
+    [RbConfig.ruby, Gem.bin_path("bundler", "bundle", engine_bundler_version)]
+  rescue Gem::GemNotFoundException
+    flunk("RailsPress Engine requires Bundler #{engine_bundler_version}; install its dependencies before running the live flow")
+  end
+
   def engine_environment(home:, database:, bootstrap_file:)
     {
       "BUNDLE_BIN_PATH" => nil,
@@ -133,7 +139,7 @@ class LiveEngineFlowTest < Minitest::Test
 
   def spawn_engine_server(environment, port, log_path)
     command = [
-      "bundle", "_#{engine_bundler_version}_", "exec", "rails", "server",
+      *engine_bundle_command, "exec", "rails", "server",
       "--environment", "test", "--binding", "127.0.0.1", "--port", port.to_s
     ]
     log = File.open(log_path, "wb", 0o600)

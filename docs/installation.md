@@ -44,7 +44,7 @@ sh railspress-install.sh
 Install an exact release:
 
 ```sh
-sh railspress-install.sh --version 0.2.1 --all
+sh railspress-install.sh --version 0.2.2 --all
 ```
 
 Use this pipeline form when flags are required without a local installer file:
@@ -52,7 +52,7 @@ Use this pipeline form when flags are required without a local installer file:
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \
   https://agent.railspress.org/install.sh | \
-  sh -s -- --version 0.2.1 --claude
+  sh -s -- --version 0.2.2 --claude
 ```
 
 Use `--no-adapters` to install only the release core. This option supports an
@@ -103,14 +103,14 @@ its managed block or a recognizable existing RailsPress PATH entry.
 Preview download, validation, and adapter selection without durable writes:
 
 ```sh
-sh railspress-install.sh --version 0.2.1 --all --dry-run
+sh railspress-install.sh --version 0.2.2 --all --dry-run
 ```
 
 Install from release assets already present on the local machine:
 
 ```sh
 RAILSPRESS_RELEASE_DIR=/absolute/path/to/dist \
-  sh railspress-install.sh --version 0.2.1 --all
+  sh railspress-install.sh --version 0.2.2 --all
 ```
 
 The directory must be an absolute, current-user-owned, non-symlink directory
@@ -187,7 +187,7 @@ Preview or apply an update:
 ```sh
 railspress-agent update --dry-run
 railspress-agent update
-railspress-agent update --version 0.2.1
+railspress-agent update --version 0.2.2
 ```
 
 Roll back without network access:
@@ -195,7 +195,7 @@ Roll back without network access:
 ```sh
 railspress-agent rollback --dry-run
 railspress-agent rollback
-railspress-agent rollback 0.2.1
+railspress-agent rollback 0.2.2
 ```
 
 Remove one adapter or the complete managed application:
@@ -317,7 +317,7 @@ repository and workflow.
 Download an exact asset before verifying it:
 
 ```sh
-gh release download v0.2.1 \
+gh release download v0.2.2 \
   --repo aviflombaum/railspress-agent \
   --pattern railspress-agent.tar.gz
 ```
@@ -325,9 +325,9 @@ gh release download v0.2.1 \
 Verify the immutable release and downloaded asset:
 
 ```sh
-gh release verify v0.2.1 \
+gh release verify v0.2.2 \
   --repo aviflombaum/railspress-agent
-gh release verify-asset v0.2.1 railspress-agent.tar.gz \
+gh release verify-asset v0.2.2 railspress-agent.tar.gz \
   --repo aviflombaum/railspress-agent
 gh attestation verify railspress-agent.tar.gz \
   --repo aviflombaum/railspress-agent \
