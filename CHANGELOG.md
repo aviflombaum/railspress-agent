@@ -3,6 +3,13 @@
 All notable RailsPress Agent changes are documented here. Releases follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.3 - 2026-08-22
+
+- Install Ubuntu 24.04's `libvips42t64` runtime before RailsPress Engine live
+  checks so the engine's `ruby-vips` dependency can load in release CI.
+- Publish the complete 0.2 release after the immutable 0.2.2 tag stopped during
+  Rails boot, before creating a GitHub release or deploying the installer.
+
 ## 0.2.2 - 2026-08-22
 
 - Resolve and invoke RailsPress Engine's exact Bundler executable before the
