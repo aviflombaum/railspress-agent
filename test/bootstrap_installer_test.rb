@@ -208,6 +208,7 @@ class BootstrapInstallerTest < Minitest::Test
     with_bootstrap_fixture do |fixture|
       terminal_bin = write_terminal_detecting_ruby(fixture)
       result = run_bootstrap(fixture, "--version", VERSION, env: {
+        "CI" => "false",
         "PATH" => "#{terminal_bin}:#{fixture[:bin]}:#{ENV.fetch('PATH')}"
       })
 

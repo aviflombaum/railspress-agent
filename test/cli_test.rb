@@ -108,6 +108,7 @@ class CliTest < Minitest::Test
       paths = RailspressAgent::Paths.new(environment: sanitized_environment(home:))
       environment = sanitized_environment(home:, extra: {
         "CODEX_HOME" => codex_home,
+        "CI" => "false",
         "PATH" => "#{paths.bin_root}#{File::PATH_SEPARATOR}#{ENV.fetch("PATH")}",
         "SHELL" => "/bin/zsh"
       })

@@ -62,7 +62,10 @@ class InstallSetupTest < Minitest::Test
       root.mkpath
       root.chmod(0o755)
       terminal = FakeTerminal.new("yes\nyes\n")
-      setup, paths = build_setup(home, terminal:, path_active: false)
+      setup, paths = build_setup(
+        home, terminal:, path_active: false,
+        extra_environment: {"CI" => "false"}
+      )
 
       action = setup.prepare
       setup.finish(action)
