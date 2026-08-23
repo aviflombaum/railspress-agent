@@ -6,7 +6,11 @@ module RailspressAgent
 
     def initialize(payload:)
       invalid!("bootstrap exchange response must be a JSON object") unless payload.is_a?(Hash)
-      token = payload.dig("data", "api_key", "token")
+      data = payload["data"]
+      invalid!("bootstrap exchange response must contain a data object") unless data.is_a?(Hash)
+      api_key = data["api_key"]
+      invalid!("bootstrap exchange response must contain a data.api_key object") unless api_key.is_a?(Hash)
+      token = api_key["token"]
       invalid!("bootstrap exchange response is missing data.api_key.token") unless token.is_a?(String)
       @api_token = TokenInput.validate(token, type: :api)
     end

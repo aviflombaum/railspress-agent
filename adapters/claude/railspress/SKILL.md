@@ -52,17 +52,21 @@ before running `"$HOME/.railspress/bin/railspress-agent" config trust`. On a
 mismatch, stop and explain the risk; never automatically pass `--replace`.
 Replace a changed binding only after separate explicit approval.
 
-Require the managed token directories and token file to be owned by the current
-user. The file must be regular, non-symlink, owner-only, and have exactly one
-hard link. Only after trust succeeds, read its single raw API key as data into transient
-`RAILSPRESS_TOKEN`; never source the file or print, log, or pass the token as a
-command-line argument.
-
 Before every write, run `"$HOME/.railspress/bin/railspress-agent" prime --json`.
-Use its validated defaults, capabilities, and resolved endpoints, and stop on
-an incompatible API major. Do not hand-roll credential loading or authenticated
-curl when the stable command is available. Treat absent newer fields on v1 as
-unavailable optional features, not a failure of baseline post operations.
+The CLI exclusively owns credential loading for onboarding and prime; do not
+read the token file or hand-roll an authenticated prime request. Use the
+returned `resolved_endpoints`, validated defaults, and capabilities, and stop
+on an incompatible API major. Treat absent newer fields on v1 as unavailable
+optional features, not a failure of baseline post operations.
+
+The current CLI does not yet own content writes. Only after a successful prime,
+when performing a capability-approved content request, require the managed
+token directories and file to be current-user-owned and the file to be regular,
+non-symlink, owner-only, and single-linked. Read its one raw API key as data into
+transient `RAILSPRESS_TOKEN`; never source the file or print, log, or pass the
+token as a command-line argument. Use only the CLI-returned resolved endpoint
+for the request.
+Never print or log a token.
 
 Require HTTPS except for an explicit loopback development host. Disable
 automatic redirects for every authenticated request. Treat any redirect as
@@ -98,9 +102,11 @@ once without redirects or retries, must persist only the API key, and verifies
 `/prime`. It refuses an existing credential; never add replacement flags or
 hand-roll exchange/storage when the stable command is available.
 
-If onboarding reports an unknown exchange outcome or post-exchange storage
-failure, do not exchange again. Follow its token-free recovery details and have
-an administrator inspect or revoke the server-side key before issuing another.
+If onboarding reports `exchange_outcome_unknown`, do not exchange again; have
+an administrator inspect or revoke any server-side key before issuing another.
+If it reports `onboarding_incomplete`, follow its token-free milestone details.
+A successful exchange token is never printed for manual recovery, so revoke a
+lost/unrecoverable server-side key rather than asking the CLI to reveal it.
 
 Canonical details live in `docs/project-configuration.md`,
 `docs/agent-protocol.md`, `docs/credentials.md`, and `docs/bootstrap.md` in the

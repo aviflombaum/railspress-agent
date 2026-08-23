@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require_relative "../../lib/railspress_agent"
 require "rbconfig"
 require "socket"
 require "timeout"
@@ -8,7 +9,31 @@ require "timeout"
 class CliApiFlowTest < Minitest::Test
   COMMAND = ROOT.join("bin/railspress-agent").freeze
 
-  def test_real_cli_process_onboards_and_primes_over_loopback
+  def test_source_cli_process_onboards_and_primes_over_loopback
+    assert_cli_flow(COMMAND)
+  end
+
+  def test_packaged_cli_process_onboards_and_primes_over_loopback
+    Dir.mktmpdir("railspress-packaged-flow-") do |temporary|
+      output = Pathname(temporary).join("release")
+      result = RailspressAgent::Archive.build(
+        source_root: ROOT, output_directory: output,
+        version: RailspressAgent::VERSION, commit: "e" * 40
+      )
+      package_root = RailspressAgent::Archive.validate_and_extract(
+        result.fetch(:archive), destination: Pathname(temporary).join("extract"),
+        expected_version: RailspressAgent::VERSION, expected_sha256: result.fetch(:sha256)
+      )
+
+      command = Pathname(package_root).join("bin/railspress-agent")
+      assert command.executable?
+      assert_cli_flow(command)
+    end
+  end
+
+  private
+
+  def assert_cli_flow(command)
     with_isolated_home do |home|
       server = TCPServer.new("127.0.0.1", 0)
       port = server.addr[1]
@@ -23,18 +48,22 @@ class CliApiFlowTest < Minitest::Test
         token_file: "$HOME/.railspress/tokens/127.0.0.1-#{port}"
       )
 
-      trust = run_command(RbConfig.ruby, COMMAND, "config", "trust", "--start", project, home:)
+      help = run_command(RbConfig.ruby, command, "help", "onboard", home:)
+      assert help.success?, help.stderr
+      assert_includes help.stdout, "exchange_outcome_unknown"
+
+      trust = run_command(RbConfig.ruby, command, "config", "trust", "--start", project, home:)
       assert trust.success?, trust.stderr
 
       onboard = run_command(
-        RbConfig.ruby, COMMAND, "onboard", "--json", "--start", project,
+        RbConfig.ruby, command, "onboard", "--json", "--start", project,
         home:, stdin: "#{bootstrap_token}\n"
       )
       assert onboard.success?, onboard.stderr
       assert_no_secret_output onboard
       assert_equal "ok", JSON.parse(onboard.stdout).fetch("status")
 
-      prime = run_command(RbConfig.ruby, COMMAND, "prime", "--json", "--start", project, home:)
+      prime = run_command(RbConfig.ruby, command, "prime", "--json", "--start", project, home:)
       assert prime.success?, prime.stderr
       assert_no_secret_output prime
       assert_equal "v1", JSON.parse(prime.stdout).dig("data", "version")
@@ -55,8 +84,6 @@ class CliApiFlowTest < Minitest::Test
       thread&.join(5)
     end
   end
-
-  private
 
   def serve_api(server, events)
     runtime_api_token = api_token

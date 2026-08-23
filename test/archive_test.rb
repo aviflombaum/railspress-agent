@@ -42,7 +42,10 @@ class ArchiveTest < Minitest::Test
     files = Archive.package_files(ROOT.to_s).map(&:first)
     %w[
       lib/railspress_agent/http_client.rb
+      lib/railspress_agent/output_sanitizer.rb
       lib/railspress_agent/credential_reader.rb
+      lib/railspress_agent/project_config.rb
+      lib/railspress_agent/token_input.rb
       lib/railspress_agent/prime_response.rb
       lib/railspress_agent/prime_client.rb
       lib/railspress_agent/token_store.rb

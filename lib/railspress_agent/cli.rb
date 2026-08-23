@@ -28,6 +28,29 @@ module RailspressAgent
         token store TOKEN_FILE
     TEXT
 
+    COMMAND_HELP = {
+      "prime" => <<~TEXT,
+        Usage: railspress-agent prime [--start DIR] [--json]
+
+        Validate project trust, securely read the managed API credential, and
+        call the authenticated RailsPress /prime endpoint without redirects or retries.
+
+        --start DIR  Start nearest-manifest discovery from DIR (default: current directory).
+        --json       Emit exactly one token-free JSON object for success or failure.
+      TEXT
+      "onboard" => <<~TEXT
+        Usage: railspress-agent onboard [--start DIR] [--json]
+
+        Exchange one bootstrap token read from stdin, store the returned API key
+        without replacing an existing credential, and verify it through /prime.
+        Never retry automatically after exchange_outcome_unknown; inspect or revoke
+        the server-side key and create a new bootstrap key.
+
+        --start DIR  Start nearest-manifest discovery from DIR (default: current directory).
+        --json       Emit one token-free JSON object with onboarding milestones.
+      TEXT
+    }.freeze
+
     def initialize(arguments, environment: ENV, input: $stdin, output: $stdout, error: $stderr, terminal: :auto, http_client: nil)
       @arguments = arguments.dup
       @environment = environment
@@ -76,7 +99,13 @@ module RailspressAgent
     end
 
     def help
-      @output.puts USAGE
+      command = @arguments.shift
+      ensure_no_arguments!
+      return @output.puts USAGE unless command
+
+      help = COMMAND_HELP[command]
+      raise UsageError.new("unknown help command: #{command}", exit_status: 64, code: "usage") unless help
+      @output.puts help
     end
 
     def install
@@ -188,8 +217,9 @@ module RailspressAgent
     end
 
     def prime
-      options = api_options!("prime")
-      present_api_command(json: options[:json]) do
+      json = @arguments.include?("--json")
+      present_api_command(json:) do
+        options = api_options!("prime")
         context = trusted_context(options[:start])
         response = PrimeClient.new(
           context:,
@@ -197,7 +227,7 @@ module RailspressAgent
           http: @http_client
         ).call
         if options[:json]
-          @output.puts JSON.generate(prime_payload(context, response))
+          @output.puts JSON.generate(OutputSanitizer.serialize(prime_payload(context, response)))
         else
           print_prime(context, response)
         end
@@ -205,8 +235,9 @@ module RailspressAgent
     end
 
     def onboard
-      options = api_options!("onboard")
-      present_api_command(json: options[:json], milestones: true) do
+      json = @arguments.include?("--json")
+      present_api_command(json:, milestones: true) do
+        options = api_options!("onboard")
         context = trusted_context(options[:start])
         store = TokenStore.new(destination: context.canonical_token_path, home: context.home)
         reader = CredentialReader.new(context:)
@@ -223,7 +254,7 @@ module RailspressAgent
           }
           key_status = result.prime_response.key&.fetch("status", nil)
           payload["prime"]["key_status"] = key_status if key_status
-          @output.puts JSON.generate(payload)
+          @output.puts JSON.generate(OutputSanitizer.serialize(payload))
         else
           @output.puts "RailsPress onboarding completed."
           @output.puts "Project: #{context.manifest_path}"
@@ -273,7 +304,14 @@ module RailspressAgent
         "project configuration is #{status}",
         exit_status: result.exit_status,
         code: status.to_s,
-        details: { "project" => result.payload }
+        details: {
+          "project" => result.payload,
+          "normalized" => {
+            "host" => result.context&.canonical_host,
+            "api_base" => result.context&.canonical_api_base,
+            "token_path" => result.context&.canonical_token_path
+          }.compact
+        }
       )
     end
 
@@ -288,9 +326,9 @@ module RailspressAgent
           defaults = Onboarding::MILESTONES.to_h { |name| [name, false] }
           payload["milestones"] = defaults.merge(payload.fetch("milestones", {}))
         end
-        @output.puts JSON.generate(payload)
+        @output.puts JSON.generate(OutputSanitizer.serialize(payload))
       else
-        @error.puts "railspress-agent: #{exception.message}"
+        print_human_api_error(exception)
       end
       exception.exit_status
     end
@@ -305,15 +343,32 @@ module RailspressAgent
 
     def print_prime(context, response)
       @output.puts "RailsPress API #{response.version}"
-      @output.puts "Host: #{context.canonical_host}"
+      @output.puts "Host: #{OutputSanitizer.display(context.canonical_host)}"
       if response.key
         label = [response.key["status"], response.key["name"] && "(#{response.key["name"]})"].compact.join(" ")
+        label = OutputSanitizer.display(label)
         @output.puts "Key: #{label}"
       end
       @output.puts "Default post status: #{response.default_post_status}"
       @output.puts "Publishing requires explicit status: #{response.publishing_explicit? ? "yes" : "no"}"
       posts = response.normalized_capabilities.fetch("posts").select { |_name, enabled| enabled == true }.keys
-      @output.puts "Posts: #{posts.join(", ")}" unless posts.empty?
+      @output.puts "Posts: #{posts.map { |name| OutputSanitizer.display(name) }.join(", ")}" unless posts.empty?
+      optional = response.normalized_capabilities.except("posts").filter_map do |name, capabilities|
+        enabled = capabilities.select { |_capability, value| value == true }.keys
+        "#{OutputSanitizer.display(name)} (#{enabled.map { |item| OutputSanitizer.display(item) }.join(", ")})" unless enabled.empty?
+      end
+      @output.puts "Optional capabilities: #{optional.join("; ")}" unless optional.empty?
+    end
+
+    def print_human_api_error(exception)
+      @error.puts "railspress-agent: #{OutputSanitizer.display(exception.message)}"
+      normalized = exception.details["normalized"]
+      return unless normalized.is_a?(Hash) && normalized.any?
+
+      @error.puts "Host: #{OutputSanitizer.display(normalized["host"])}" if normalized["host"]
+      @error.puts "API base: #{OutputSanitizer.display(normalized["api_base"])}" if normalized["api_base"]
+      @error.puts "Token path: #{OutputSanitizer.display(normalized["token_path"])}" if normalized["token_path"]
+      @error.puts "Review these values, then run: railspress-agent config trust --start DIR"
     end
 
     def internal_install_archive

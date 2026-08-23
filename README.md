@@ -33,7 +33,7 @@ Pin a release and select one adapter:
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \
   https://agent.railspress.org/install.sh | \
-  sh -s -- --version 0.1.2 --codex
+  sh -s -- --version 0.2.0 --codex
 ```
 
 Use `--claude` or `--all` for other adapter selections. Use `--no-adapters`
@@ -45,7 +45,7 @@ absolute release directory and pin its version:
 
 ```sh
 RAILSPRESS_RELEASE_DIR=/absolute/path/to/dist \
-  sh install.sh --version 0.1.2 --all
+  sh install.sh --version 0.2.0 --all
 ```
 
 The directory must contain `railspress-agent.tar.gz` and `SHA256SUMS`; the
@@ -149,7 +149,7 @@ Use the stable command for maintenance:
 ```sh
 railspress-agent doctor
 railspress-agent update
-railspress-agent update --version 0.1.2
+railspress-agent update --version 0.2.0
 railspress-agent rollback
 railspress-agent uninstall --dry-run
 railspress-agent uninstall
@@ -220,6 +220,7 @@ publisher provenance for immutable release assets. See
 
 - `AGENTS.md` provides vendor-neutral RailsPress instructions.
 - `docs/agent-protocol.md` defines the API workflow.
+- `docs/cli-api.md` defines stable `prime`/`onboard` JSON, error, and recovery contracts.
 - `docs/project-configuration.md` defines `RAILSPRESS.md` discovery and trust.
 - `docs/credentials.md` defines credential storage and permissions.
 - `docs/bootstrap.md` defines one-time bootstrap exchange.

@@ -56,6 +56,7 @@ jobs:
       - name: Run the complete required suite
         env:
           RAILSPRESS_ENGINE_PATH: ${{ github.workspace }}/railspress-engine
+          RAILSPRESS_LIVE_ENGINE: "1"
         run: bundle exec rake test:all
 
   build:
@@ -153,6 +154,17 @@ jobs:
             --version "$version" --sha256 "$checksum" --adapters all
           "$HOME/.railspress/bin/railspress-agent" version | grep -Fx "$version"
           "$HOME/.railspress/bin/railspress-agent" doctor
+          "$HOME/.railspress/bin/railspress-agent" help prime | grep -F "prime [--start DIR] [--json]"
+          "$HOME/.railspress/bin/railspress-agent" help onboard | grep -F "exchange_outcome_unknown"
+          set +e
+          "$HOME/.railspress/bin/railspress-agent" onboard --json --bad \
+            > "$RUNNER_TEMP/onboard-error.json" 2> "$RUNNER_TEMP/onboard-error.stderr"
+          onboard_status=$?
+          set -e
+          test "$onboard_status" -eq 64
+          test ! -s "$RUNNER_TEMP/onboard-error.stderr"
+          ruby -rjson -e 'payload = JSON.parse(File.read(ARGV.fetch(0))); abort unless payload["code"] == "usage" && payload["milestones"].keys.sort == %w[exchange_succeeded prime_verified request_started stored]' \
+            "$RUNNER_TEMP/onboard-error.json"
           test "$(readlink "$HOME/.codex/skills/railspress")" = \
             "$HOME/.railspress/agent/current/adapters/codex/railspress"
           test "$(readlink "$HOME/.claude/skills/railspress")" = \

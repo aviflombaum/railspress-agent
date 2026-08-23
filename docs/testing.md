@@ -25,8 +25,9 @@ bundle exec rake test:all
 The ordinary contract flow skips its live engine case unless explicitly
 enabled. CI runs supported Ruby versions on fixed Ubuntu and macOS runners.
 
-`test/integration/cli_api_flow_test.rb` always exercises a real CLI process
-against a deterministic loopback API: config trust, stdin-only onboarding,
+`test/integration/cli_api_flow_test.rb` exercises both the source CLI and the
+executable extracted from the real allowlisted release archive against a
+deterministic loopback API: command help, config trust, stdin-only onboarding,
 secure persistence, onboarding prime verification, and a returning-session
 `prime --json`. It uses no real credentials or external network service.
 
@@ -51,6 +52,21 @@ RAILSPRESS_ENGINE_PATH=../railspress-engine/railspress \
 The contract verifies the audited engine commit, routes, `/prime` capabilities,
 endpoint inventory, and import behavior. An engine commit change requires an
 intentional compatibility audit before updating `test/fixtures/engine_contract.json`.
+
+During coordinated development against an intentionally changed sibling
+working tree, retain all semantic checks while bypassing only the immutable
+revision assertion:
+
+```sh
+RAILSPRESS_ENGINE_ALLOW_UNPINNED=1 \
+RAILSPRESS_ENGINE_PATH=../railspress-engine/railspress \
+  bundle exec rake test:contract
+```
+
+Release CI never enables this override. It checks out the fixture's exact
+engine revision. The scheduled compatibility canary tests engine `main`, enables
+semantic unpinned mode, and runs the live flow so drift becomes visible before
+the next release audit.
 
 ## Live Local Engine Flow
 

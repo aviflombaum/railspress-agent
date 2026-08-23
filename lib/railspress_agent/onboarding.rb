@@ -20,6 +20,12 @@ module RailspressAgent
     end
 
     def call
+      @token_store.with_workflow_lock { perform }
+    end
+
+    private
+
+    def perform
       @token_store.preflight!(require_missing: true)
       bootstrap_token = TokenInput.read(@input, type: :bootstrap)
       @milestones["request_started"] = true
@@ -29,7 +35,6 @@ module RailspressAgent
         bootstrap_token = nil
       end
       exchange = parse_exchange(response)
-      @milestones["exchange_succeeded"] = true
 
       begin
         @token_store.write(exchange.api_token, require_missing: true)
@@ -44,16 +49,17 @@ module RailspressAgent
       rescue OnboardingIncompleteError
         raise
       rescue Error => error
+        if error.details["published"] && stored_token_matches?(exchange.api_token)
+          @milestones["stored"] = true
+        end
         incomplete!("onboarding could not be completed after exchange: #{error.message}")
       ensure
         stored_token = nil
       end
-    rescue NetworkError => error
-      unknown!(error.message) if @milestones["request_started"] && !@milestones["exchange_succeeded"]
+    rescue NetworkError, InvalidResponseError => error
+      classify_post_error!(error) if @milestones["request_started"] && !@milestones["exchange_succeeded"]
       raise
     end
-
-    private
 
     def exchange_uri
       uri = URI.parse(@context.canonical_api_base)
@@ -74,13 +80,41 @@ module RailspressAgent
       unless response.status == 201
         raise ApiError.new("bootstrap exchange returned HTTP #{response.status}", exit_status: 8, code: "api_error", details: milestone_details)
       end
+      @milestones["exchange_succeeded"] = true
+      incomplete!(response.json_error) unless response.valid_json?
       BootstrapResponse.new(payload: response.json)
     rescue InvalidResponseError, CredentialError => error
       incomplete!("bootstrap exchange succeeded but its token response was invalid: #{error.message}")
     end
 
+    def classify_post_error!(error)
+      status = error.details["response_status"]
+      if status == 201
+        @milestones["exchange_succeeded"] = true
+        incomplete!("bootstrap exchange succeeded but its response could not be processed: #{error.message}")
+      elsif status == 401
+        raise ApiError.new(
+          "bootstrap key was rejected, expired, used, or revoked",
+          exit_status: 8, code: "bootstrap_rejected", details: milestone_details
+        )
+      elsif status && status != 429 && !status.between?(500, 599)
+        raise ApiError.new("bootstrap exchange returned HTTP #{status}", exit_status: 8, code: "api_error", details: milestone_details)
+      else
+        unknown!(error.message)
+      end
+    end
+
     def secure_equal?(left, right)
       left.bytesize == right.bytesize && OpenSSL.fixed_length_secure_compare(left, right)
+    end
+
+    def stored_token_matches?(expected)
+      stored = @credential_reader.read
+      secure_equal?(stored, expected)
+    rescue Error
+      false
+    ensure
+      stored = nil
     end
 
     def milestone_details

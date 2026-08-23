@@ -57,8 +57,8 @@ For `v1`:
 - read `data.defaults.post_status` and
   `data.defaults.publish_with_explicit_status`;
 - inspect `data.capabilities` before optional operations;
-- use `data.endpoints` exactly as returned, resolving relative paths against
-  the manifest `host`;
+- use the CLI's top-level `resolved_endpoints` values for requests; retain
+  `data.endpoints` only as the server's raw advertised inventory;
 - inspect `data.key.status` and `expires_at`; `last_used_at` does not prove
   future validity; and
 - keep the response in memory rather than persisting integration metadata that

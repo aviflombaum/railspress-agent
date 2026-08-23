@@ -8,6 +8,7 @@ require "timeout"
 
 class LiveEngineFlowTest < Minitest::Test
   COMMAND = ROOT.join("bin/railspress-agent").freeze
+  ServerStartupError = Class.new(StandardError)
 
   def setup
     skip "live engine flow is opt-in (set RAILSPRESS_LIVE_ENGINE=1)" unless ENV["RAILSPRESS_LIVE_ENGINE"] == "1"
@@ -26,15 +27,6 @@ class LiveEngineFlowTest < Minitest::Test
         setup_script = runtime.join("prepare_engine.rb")
         server_log = runtime.join("server.log")
         engine_state_before = engine_git_state
-        port = available_port
-        project = home.join("project").tap(&:mkpath)
-        token_file = home.join(".railspress/tokens/live-engine-#{port}")
-        write_manifest(
-          project,
-          host: "http://127.0.0.1:#{port}",
-          api_base: "http://127.0.0.1:#{port}/railspress/api/v1",
-          token_file: "$HOME/.railspress/tokens/live-engine-#{port}"
-        )
         setup_script.write(setup_source)
 
         environment = engine_environment(home:, database:, bootstrap_file:)
@@ -46,8 +38,15 @@ class LiveEngineFlowTest < Minitest::Test
         assert prepared.success?, "engine preparation failed: #{prepared.stderr}"
         assert_mode 0o600, bootstrap_file
 
-        server_pid = spawn_engine_server(environment, port, server_log)
-        wait_for_api(port, server_pid, server_log)
+        server_pid, port = start_engine_server(environment, server_log)
+        project = home.join("project").tap(&:mkpath)
+        token_file = home.join(".railspress/tokens/live-engine-#{port}")
+        write_manifest(
+          project,
+          host: "http://127.0.0.1:#{port}",
+          api_base: "http://127.0.0.1:#{port}/railspress/api/v1",
+          token_file: "$HOME/.railspress/tokens/live-engine-#{port}"
+        )
 
         trust = run_command(RbConfig.ruby, COMMAND, "config", "trust", "--start", project, home:)
         assert trust.success?, trust.stderr
@@ -139,11 +138,27 @@ class LiveEngineFlowTest < Minitest::Test
     log&.close
   end
 
+  def start_engine_server(environment, log_path)
+    errors = []
+    3.times do
+      port = available_port
+      pid = spawn_engine_server(environment, port, log_path)
+      wait_for_api(port, pid, log_path)
+      return [pid, port]
+    rescue ServerStartupError => error
+      errors << error.message
+      stop_server(pid)
+      raise unless error.message.match?(/address already in use/i)
+    end
+
+    flunk("engine server could not reserve a loopback port: #{errors.join("; ")}")
+  end
+
   def wait_for_api(port, pid, log_path)
     Timeout.timeout(20) do
       loop do
         waited = Process.waitpid(pid, Process::WNOHANG)
-        flunk("engine server exited before readiness: #{redacted(log_path.read)}") if waited
+        raise ServerStartupError, "engine server exited before readiness: #{redacted(log_path.read)}" if waited
         begin
           http = Net::HTTP.new("127.0.0.1", port, nil)
           http.open_timeout = 1
@@ -158,7 +173,7 @@ class LiveEngineFlowTest < Minitest::Test
       end
     end
   rescue Timeout::Error
-    flunk("engine server did not become ready: #{redacted(log_path.read)}")
+    raise ServerStartupError, "engine server did not become ready: #{redacted(log_path.read)}"
   end
 
   def stop_server(pid)

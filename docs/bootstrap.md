@@ -86,7 +86,7 @@ load the site file described by `RAILSPRESS.md`.
 The exchange is not retryable after RailsPress returns an API key: the
 bootstrap credential has been consumed.
 
-If persistence fails after a successful exchange:
+For a manual/no-agent exchange, if persistence fails after a successful exchange:
 
 - do not repeat the exchange;
 - keep the minted API key only in the current process;
@@ -94,6 +94,12 @@ If persistence fails after a successful exchange:
 - correct the storage problem and retry only the storage step; and
 - if the key is lost, have an administrator revoke/rotate it and issue a new
   bootstrap key.
+
+The `onboard` command never prints or returns the minted API key. If its
+milestones show `exchange_succeeded: true` and `stored: false`, the key cannot
+be recovered from the completed CLI process; have an administrator inspect and
+revoke it before issuing a new bootstrap key. If `stored: true`, diagnose the
+persisted credential with `prime` and do not repeat the exchange.
 
 If persistence succeeds but verification fails, `onboard` leaves the newly
 minted token at the canonical path. Diagnose with `railspress-agent prime

@@ -2,6 +2,7 @@
 
 require_relative "railspress_agent/version"
 require_relative "railspress_agent/error"
+require_relative "railspress_agent/output_sanitizer"
 require_relative "railspress_agent/project_config"
 require_relative "railspress_agent/token_input"
 require_relative "railspress_agent/credential_reader"

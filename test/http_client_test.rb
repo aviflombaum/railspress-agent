@@ -27,11 +27,13 @@ class HttpClientTest < Minitest::Test
     assert_equal "identity", headers.fetch("accept-encoding")
   end
 
-  def test_redirect_is_returned_without_a_second_request
-    with_server("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/elsewhere\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") do |uri, _captured|
-      response = RailspressAgent::HttpClient.new.get_json(uri, bearer_token: api_token)
-      assert response.redirect
-      assert_equal 302, response.status
+  def test_every_redirect_is_returned_without_a_second_request
+    RailspressAgent::HttpClient::REDIRECT_STATUSES.each do |status|
+      with_server("HTTP/1.1 #{status} Redirect\r\nLocation: http://127.0.0.1:1/elsewhere\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") do |uri, _captured|
+        response = RailspressAgent::HttpClient.new.get_json(uri, bearer_token: api_token)
+        assert response.redirect
+        assert_equal status, response.status
+      end
     end
   end
 
@@ -42,6 +44,35 @@ class HttpClientTest < Minitest::Test
       end
       assert_equal 12, error.exit_status
     end
+  end
+
+  def test_rejects_streamed_oversized_response_without_content_length
+    body = "{" + (" " * 20)
+    with_server("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n#{body}") do |uri, _captured|
+      error = assert_raises(RailspressAgent::NetworkError) do
+        RailspressAgent::HttpClient.new(max_response_bytes: 10).get_json(uri, bearer_token: api_token)
+      end
+      assert_equal 200, error.details.fetch("response_status")
+    end
+  end
+
+  def test_invalid_content_length_preserves_response_status
+    with_server("HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nContent-Length: nope\r\nConnection: close\r\n\r\n{}") do |uri, _captured|
+      error = assert_raises(RailspressAgent::InvalidResponseError) do
+        RailspressAgent::HttpClient.new.get_json(uri, bearer_token: api_token)
+      end
+      assert_equal 201, error.details.fetch("response_status")
+    end
+  end
+
+  def test_malformed_json_preserves_status_for_caller_classification
+    response = RailspressAgent::HttpClient.new(transport: ->(**) {
+      { status: 503, content_type: "application/json", body: "{" }
+    }).get_json("https://blog.example.test/api", bearer_token: api_token)
+
+    assert_equal 503, response.status
+    refute response.valid_json?
+    assert_nil response.json
   end
 
   def test_rejects_non_loopback_http_before_transport

@@ -39,6 +39,20 @@ class CliTest < Minitest::Test
       assert_includes output, "migrate-source-install"
       assert_includes output, "token store TOKEN_FILE"
       assert_includes output, "--non-interactive"
+
+      status, output, error = run_cli(["help", "onboard"], home:)
+      assert_equal 0, status
+      assert_includes output, "exchange_outcome_unknown"
+      assert_empty error
+    end
+  end
+
+  def test_unknown_command_help_is_rejected
+    with_isolated_home do |home|
+      status, output, error = run_cli(["help", "unknown"], home:)
+      assert_equal 64, status
+      assert_empty output
+      assert_includes error, "unknown help command"
     end
   end
 
@@ -202,6 +216,60 @@ class CliTest < Minitest::Test
       payload = JSON.parse(output)
       assert_equal "error", payload.fetch("status")
       assert_equal "untrusted", payload.fetch("code")
+    end
+  end
+
+  def test_api_json_option_errors_are_one_object_without_stderr
+    with_isolated_home do |home|
+      %w[prime onboard].each do |command|
+        status, output, error = run_cli([command, "--json", "--bad"], home:)
+        assert_equal 64, status
+        assert_empty error
+        assert_equal 1, output.lines.length
+        payload = JSON.parse(output)
+        assert_equal "usage", payload.fetch("code")
+        assert_equal RailspressAgent::Onboarding::MILESTONES.sort, payload.fetch("milestones").keys.sort if command == "onboard"
+      end
+    end
+  end
+
+  def test_prime_output_redacts_server_reflected_credentials_and_terminal_controls
+    with_isolated_home do |home|
+      project, context = trusted_project(home)
+      RailspressAgent::TokenStore.new(destination: context.canonical_token_path, home: context.home).write(api_token)
+      payload = parse_json_fixture("prime_current.json")
+      payload["data"]["key"]["name"] = "unsafe\e]0;title\a #{api_token}"
+      payload["data"]["future_additive_field"] = { "reflected" => "Authorization: Bearer #{api_token}" }
+      http = RailspressAgent::HttpClient.new(transport: ->(**) {
+        { status: 200, content_type: "application/json", body: JSON.generate(payload) }
+      })
+
+      status, output, error = run_cli(["prime", "--json", "--start", project.to_s], home:, http_client: http)
+      assert_equal 0, status
+      assert_empty error
+      refute_match TOKEN_PATTERN, output
+      refute_includes output, "Authorization: Bearer #{api_token}"
+
+      status, output, error = run_cli(["prime", "--start", project.to_s], home:, http_client: http)
+      assert_equal 0, status
+      assert_empty error
+      refute_match(/[\e\a]/, output)
+      refute_match TOKEN_PATTERN, output
+      assert_includes output, "Optional capabilities:"
+    end
+  end
+
+  def test_untrusted_human_prime_error_includes_reviewable_values_and_trust_command
+    with_isolated_home do |home|
+      project = home.join("project").tap(&:mkpath)
+      write_manifest(project)
+
+      status, output, error = run_cli(["prime", "--start", project.to_s], home:)
+      assert_equal 5, status
+      assert_empty output
+      assert_includes error, "Host: https://blog.example.test"
+      assert_includes error, "API base: https://blog.example.test/railspress/api/v1"
+      assert_includes error, "config trust --start DIR"
     end
   end
 

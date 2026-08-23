@@ -19,4 +19,21 @@ class BootstrapResponseTest < Minitest::Test
       refute_match TOKEN_PATTERN, error.message
     end
   end
+
+  def test_rejects_non_object_response_nesting_with_typed_errors
+    [
+      { "data" => nil },
+      { "data" => [] },
+      { "data" => "wrong" },
+      { "data" => { "api_key" => nil } },
+      { "data" => { "api_key" => [] } },
+      { "data" => { "api_key" => "wrong" } }
+    ].each do |payload|
+      error = assert_raises(RailspressAgent::InvalidResponseError) do
+        RailspressAgent::BootstrapResponse.new(payload:)
+      end
+      assert_equal "invalid_response", error.code
+      refute_match TOKEN_PATTERN, error.message
+    end
+  end
 end

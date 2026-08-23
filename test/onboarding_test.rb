@@ -105,6 +105,41 @@ class OnboardingTest < Minitest::Test
     end
   end
 
+  def test_malformed_rate_limit_and_server_error_responses_are_unknown_outcomes
+    [429, 503].each do |status|
+      with_components do |context, store, reader|
+        http = RailspressAgent::HttpClient.new(transport: ->(**) {
+          { status:, content_type: "application/json", body: "{" }
+        })
+        error = assert_raises(RailspressAgent::ExchangeOutcomeUnknownError) do
+          RailspressAgent::Onboarding.new(
+            context:, input: StringIO.new(bootstrap_token), token_store: store,
+            credential_reader: reader, http:, prime_client: Object.new
+          ).call
+        end
+        assert_equal true, error.details.dig("milestones", "request_started")
+        assert_equal false, error.details.dig("milestones", "exchange_succeeded")
+      end
+    end
+  end
+
+  def test_malformed_created_response_reports_exchange_success_and_incomplete_onboarding
+    with_components do |context, store, reader|
+      http = RailspressAgent::HttpClient.new(transport: ->(**) {
+        { status: 201, content_type: "application/json", body: "{" }
+      })
+      error = assert_raises(RailspressAgent::OnboardingIncompleteError) do
+        RailspressAgent::Onboarding.new(
+          context:, input: StringIO.new(bootstrap_token), token_store: store,
+          credential_reader: reader, http:, prime_client: Object.new
+        ).call
+      end
+      assert_equal true, error.details.dig("milestones", "request_started")
+      assert_equal true, error.details.dig("milestones", "exchange_succeeded")
+      assert_equal false, error.details.dig("milestones", "stored")
+    end
+  end
+
   def test_definitive_401_does_not_store_a_token
     with_components do |context, store, reader|
       http = RailspressAgent::HttpClient.new(transport: ->(**) {
@@ -121,9 +156,27 @@ class OnboardingTest < Minitest::Test
     end
   end
 
+  def test_definitive_401_remains_rejected_when_its_json_body_is_malformed
+    with_components do |context, store, reader|
+      http = RailspressAgent::HttpClient.new(transport: ->(**) {
+        { status: 401, content_type: "application/json", body: "{" }
+      })
+      error = assert_raises(RailspressAgent::ApiError) do
+        RailspressAgent::Onboarding.new(
+          context:, input: StringIO.new(bootstrap_token), token_store: store,
+          credential_reader: reader, http:, prime_client: Object.new
+        ).call
+      end
+      assert_equal "bootstrap_rejected", error.code
+      assert_equal true, error.details.dig("milestones", "request_started")
+      refute Pathname(context.canonical_token_path).exist?
+    end
+  end
+
   def test_storage_failure_after_201_is_incomplete_and_loses_no_secret_to_error
     with_components do |context, store, reader|
       failing_store = Object.new
+      failing_store.define_singleton_method(:with_workflow_lock) { |&block| block.call }
       failing_store.define_singleton_method(:preflight!) { |require_missing:| require_missing }
       failing_store.define_singleton_method(:write) do |_token, require_missing:|
         raise RailspressAgent::Error.new("injected storage failure", exit_status: 4, code: "token_write_failed") if require_missing
@@ -138,6 +191,23 @@ class OnboardingTest < Minitest::Test
       assert_equal false, error.details.dig("milestones", "stored")
       refute_match TOKEN_PATTERN, error.message
       refute Pathname(context.canonical_token_path).exist?
+    end
+  end
+
+  def test_late_storage_failure_reports_that_the_published_token_exists
+    with_components do |context, store, reader|
+      store.define_singleton_method(:fsync_directory) { |_path| raise Errno::EIO }
+
+      error = assert_raises(RailspressAgent::OnboardingIncompleteError) do
+        RailspressAgent::Onboarding.new(
+          context:, input: StringIO.new(bootstrap_token), token_store: store,
+          credential_reader: reader, http: exchange_http, prime_client: Object.new
+        ).call
+      end
+
+      assert_equal true, error.details.dig("milestones", "exchange_succeeded")
+      assert_equal true, error.details.dig("milestones", "stored")
+      assert_secret_equal api_token, Pathname(context.canonical_token_path).read.strip
     end
   end
 

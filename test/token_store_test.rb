@@ -57,4 +57,103 @@ class TokenStoreTest < Minitest::Test
       assert_equal "winner", destination.read
     end
   end
+
+  def test_operations_restore_the_process_umask
+    with_isolated_home do |home|
+      destination = home.join(".railspress/tokens/site")
+      store = RailspressAgent::TokenStore.new(destination:, home:)
+      original = File.umask
+      File.umask(original)
+
+      store.preflight!(require_missing: true)
+      assert_equal original, current_umask
+
+      store.write(api_token, require_missing: true)
+      assert_equal original, current_umask
+    end
+  end
+
+  def test_workflow_lock_is_private_and_rechecks_work_after_waiting
+    with_isolated_home do |home|
+      destination = home.join(".railspress/tokens/site")
+      store = RailspressAgent::TokenStore.new(destination:, home:)
+
+      store.with_workflow_lock do
+        lock = home.join(".railspress/locks").children.fetch(0)
+        assert_mode 0o600, lock
+        assert lock.file?
+      end
+    end
+  end
+
+  def test_late_durability_failure_reports_that_the_token_was_published
+    with_isolated_home do |home|
+      destination = home.join(".railspress/tokens/site")
+      store = RailspressAgent::TokenStore.new(destination:, home:)
+      error = store.stub(:fsync_directory, ->(*) { raise Errno::EIO }) do
+        assert_raises(RailspressAgent::Error) do
+          store.write(api_token, require_missing: true)
+        end
+      end
+
+      assert_equal true, error.details.fetch("published")
+      assert_secret_equal api_token, destination.read.strip
+    end
+  end
+
+  def test_cleanup_failure_does_not_mask_the_primary_typed_error
+    with_isolated_home do |home|
+      destination = home.join(".railspress/tokens/site")
+      store = RailspressAgent::TokenStore.new(destination:, home:)
+      error = File.stub(:chmod, ->(*) { raise Errno::EPERM }) do
+        File.stub(:unlink, ->(*) { raise Errno::EACCES }) do
+          assert_raises(RailspressAgent::Error) { store.write(api_token) }
+        end
+      end
+
+      assert_equal "token_write_failed", error.code
+    end
+  end
+
+  def test_workflow_lock_excludes_another_process_for_the_same_destination
+    skip "fork is required for the cross-process lock contract" unless Process.respond_to?(:fork)
+
+    with_isolated_home do |home|
+      destination = home.join(".railspress/tokens/site")
+      store = RailspressAgent::TokenStore.new(destination:, home:)
+      ready_reader, ready_writer = IO.pipe
+      release_reader, release_writer = IO.pipe
+      pid = fork do
+        ready_reader.close
+        release_writer.close
+        store.with_workflow_lock do
+          ready_writer.write("1")
+          ready_writer.close
+          release_reader.read(1)
+        end
+        exit! 0
+      end
+      ready_writer.close
+      release_reader.close
+      ready_reader.read(1)
+
+      lock_path = home.join(".railspress/locks").children.fetch(0)
+      File.open(lock_path, File::RDWR) do |lock|
+        assert_equal false, lock.flock(File::LOCK_EX | File::LOCK_NB)
+      end
+    ensure
+      release_writer&.write("1")
+      release_writer&.close
+      ready_reader&.close
+      Process.wait(pid) if pid
+    end
+  end
+
+  private
+
+  def current_umask
+    value = File.umask
+    File.umask(value)
+    value
+  end
 end

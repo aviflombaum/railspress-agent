@@ -40,6 +40,9 @@ module RailspressAgent
         api_error!("API returned a non-JSON response; check browser authentication and mount configuration", "api_interception")
       end
       if response.status == 200
+        unless response.valid_json?
+          raise InvalidResponseError.new(response.json_error, exit_status: 2, code: "invalid_response")
+        end
         return if response.json.is_a?(Hash)
         raise InvalidResponseError.new("API success response must be a JSON object", exit_status: 2, code: "invalid_response")
       end

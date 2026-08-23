@@ -7,7 +7,13 @@ require "openssl"
 require "uri"
 
 module RailspressAgent
-  HttpResponse = Data.define(:status, :json, :json_media_type, :redirect) do
+  HttpResponse = Data.define(:status, :json, :json_media_type, :redirect, :json_error) do
+    def initialize(status:, json:, json_media_type:, redirect:, json_error: nil)
+      super
+    end
+
+    def valid_json? = json_error.nil?
+
     def inspect
       "#<#{self.class} status=#{status} json=[REDACTED]>"
     end
@@ -76,21 +82,24 @@ module RailspressAgent
       end
 
       result = nil
+      response_status = nil
       http.start do |session|
         session.request(request) do |response|
+          response_status = response.code.to_i
           declared = response["content-length"]
-          response_too_large! if declared && Integer(declared, 10) > @max_response_bytes
+          response_too_large!(status: response_status) if declared && Integer(declared, 10) > @max_response_bytes
           body = +"".b
           response.read_body do |chunk|
-            response_too_large! if body.bytesize + chunk.bytesize > @max_response_bytes
+            response_too_large!(status: response_status) if body.bytesize + chunk.bytesize > @max_response_bytes
             body << chunk
           end
-          result = { status: response.code.to_i, content_type: response["content-type"], body: }
+          result = { status: response_status, content_type: response["content-type"], body: }
         end
       end
       result
     rescue ArgumentError
-      raise InvalidResponseError.new("invalid Content-Length response header", exit_status: 2, code: "invalid_response")
+      details = response_status ? { "response_status" => response_status } : {}
+      raise InvalidResponseError.new("invalid Content-Length response header", exit_status: 2, code: "invalid_response", details:)
     end
 
     def normalize_injected(response)
@@ -100,12 +109,19 @@ module RailspressAgent
 
     def normalize_response(status, content_type, body)
       json_media_type = json_media_type?(content_type)
-      json = if json_media_type
-        JSON.parse(body)
+      json = nil
+      json_error = nil
+      if json_media_type
+        begin
+          json = JSON.parse(body)
+        rescue JSON::ParserError
+          json_error = "API response contains invalid JSON"
+        end
       end
-      HttpResponse.new(status: status.to_i, json:, json_media_type:, redirect: REDIRECT_STATUSES.include?(status.to_i))
-    rescue JSON::ParserError
-      raise InvalidResponseError.new("API response contains invalid JSON", exit_status: 2, code: "invalid_response")
+      HttpResponse.new(
+        status: status.to_i, json:, json_media_type:,
+        redirect: REDIRECT_STATUSES.include?(status.to_i), json_error:
+      )
     end
 
     def json_media_type?(content_type)
@@ -126,8 +142,9 @@ module RailspressAgent
       false
     end
 
-    def response_too_large!
-      raise NetworkError.new("API response exceeded the safety limit", exit_status: 12, code: "network_error")
+    def response_too_large!(status: nil)
+      details = status ? { "response_status" => status } : {}
+      raise NetworkError.new("API response exceeded the safety limit", exit_status: 12, code: "network_error", details:)
     end
   end
 end
