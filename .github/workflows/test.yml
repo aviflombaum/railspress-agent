@@ -116,6 +116,15 @@ jobs:
         with:
           ruby-version: "3.3"
           bundler-cache: true
+      - name: Install the requested engine dependencies
+        working-directory: railspress-engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine_bundler=$(ruby -e 'version = File.read("Gemfile.lock")[/^BUNDLED WITH\n\s+([^\s]+)\s*$/, 1] or abort "missing Bundler version"; puts version')
+          gem install bundler --version "$engine_bundler" --no-document
+          bundle "_${engine_bundler}_" config set --local path "$RUNNER_TEMP/engine-bundle"
+          bundle "_${engine_bundler}_" install --jobs 4 --retry 3
       - name: Run pinned release contract or moving-main canary
         run: bundle exec rake test:contract
         env:

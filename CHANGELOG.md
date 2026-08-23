@@ -3,6 +3,14 @@
 All notable RailsPress Agent changes are documented here. Releases follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.1 - 2026-08-22
+
+- Provision RailsPress Engine's locked Bundler and dependencies before live
+  compatibility checks in release CI and the moving-main canary.
+- Publish the complete onboarding, prime, security, documentation, and testing
+  work prepared for 0.2.0; the immutable 0.2.0 tag did not publish a release
+  because its CI stopped before the Engine could boot.
+
 ## 0.2.0 - 2026-08-22
 
 - Add first-class `onboard` and `prime` CLI workflows for RailsPress Engine.

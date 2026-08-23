@@ -53,6 +53,15 @@ jobs:
           ref: ${{ steps.engine.outputs.ref }}
           path: railspress-engine
           persist-credentials: false
+      - name: Install the audited engine dependencies
+        working-directory: railspress-engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine_bundler=$(ruby -e 'version = File.read("Gemfile.lock")[/^BUNDLED WITH\n\s+([^\s]+)\s*$/, 1] or abort "missing Bundler version"; puts version')
+          gem install bundler --version "$engine_bundler" --no-document
+          bundle "_${engine_bundler}_" config set --local path "$RUNNER_TEMP/engine-bundle"
+          bundle "_${engine_bundler}_" install --jobs 4 --retry 3
       - name: Run the complete required suite
         env:
           RAILSPRESS_ENGINE_PATH: ${{ github.workspace }}/railspress-engine
