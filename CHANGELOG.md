@@ -1,0 +1,34 @@
+# Changelog
+
+All notable RailsPress Agent changes are documented here. Releases follow
+[Semantic Versioning](https://semver.org/).
+
+## 0.2.0 - 2026-08-22
+
+- Add first-class `onboard` and `prime` CLI workflows for RailsPress Engine.
+- Add command-specific help, stable JSON error envelopes, milestone reporting,
+  and output sanitization for agent automation.
+- Harden bootstrap exchange, token persistence, cross-process locking, file
+  permissions, rollback behavior, and malformed-response handling.
+- Add Codex and Claude adapter guidance for project trust, one-time bootstrap
+  exchange, API discovery, and safe draft-first publishing.
+- Add a documented CLI API and expanded installation, onboarding, testing, and
+  release documentation.
+- Add live RailsPress Engine contract coverage, packaged CLI flows, release
+  smoke tests, and a scheduled compatibility canary against Engine `main`.
+- Exclude macOS Finder metadata from prepared release archives.
+- Require release CI to exercise the real Engine flow before publishing and to
+  deploy and probe the reviewed public installer.
+
+## 0.1.2 - 2026-08-22
+
+- Improve installer terminal detection and interaction coverage.
+- Correct public release asset verification.
+
+## 0.1.1 - 2026-08-22
+
+- Improve the interactive installer setup flow and Linux CI coverage.
+
+## 0.1.0 - 2026-08-22
+
+- Initial RailsPress Agent release.

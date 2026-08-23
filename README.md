@@ -224,6 +224,7 @@ publisher provenance for immutable release assets. See
 - `docs/project-configuration.md` defines `RAILSPRESS.md` discovery and trust.
 - `docs/credentials.md` defines credential storage and permissions.
 - `docs/bootstrap.md` defines one-time bootstrap exchange.
+- [`CHANGELOG.md`](CHANGELOG.md) records release-level changes.
 - `adapters/codex/railspress/SKILL.md` provides the generic Codex skill.
 - `adapters/claude/railspress/SKILL.md` provides the generic Claude skill.
 - `bin/railspress-agent` provides stable lifecycle, onboarding, and API-prime commands.

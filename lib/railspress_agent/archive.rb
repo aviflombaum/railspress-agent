@@ -23,6 +23,7 @@ module RailspressAgent
     PACKAGE_EXCLUDES = %w[
       scripts/build-release scripts/check-public-installer scripts/stage-domain-installer
     ].freeze
+    PACKAGE_IGNORED_BASENAMES = %w[.DS_Store].freeze
 
     module_function
 
@@ -77,6 +78,7 @@ module RailspressAgent
       files.filter_map do |path|
         relative = path.delete_prefix(source_root + File::SEPARATOR)
         next if PACKAGE_EXCLUDES.include?(relative)
+        next if PACKAGE_IGNORED_BASENAMES.include?(File.basename(relative))
         raise InvalidReleaseError.new("package source must not be a symlink: #{relative}", exit_status: 4, code: "unsafe_package") if File.symlink?(path)
         validate_member_path!(relative, expected_root: nil)
         [relative, path]

@@ -12,6 +12,8 @@ class ArchiveTest < Minitest::Test
   def test_build_is_deterministic_and_contains_only_the_release_allowlist
     Dir.mktmpdir("railspress-archive-") do |temporary|
       source = create_source_tree(Pathname(temporary).join("source"))
+      source.join("docs").mkpath
+      source.join("docs/.DS_Store").binwrite("Finder metadata")
       first = Pathname(temporary).join("first")
       second = Pathname(temporary).join("second")
 
@@ -33,6 +35,7 @@ class ArchiveTest < Minitest::Test
       refute_includes paths, "scripts/stage-domain-installer"
       refute_includes paths, "test/not-packaged.txt"
       refute_includes paths, "private.key"
+      refute_includes paths, "docs/.DS_Store"
       assert_equal "a" * 40, manifest.fetch("commit")
       assert_equal Distribution::MINIMUM_RUBY, manifest.fetch("minimum_ruby")
     end

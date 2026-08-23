@@ -16,6 +16,7 @@ class LiveEngineFlowTest < Minitest::Test
     skip "set RAILSPRESS_ENGINE_PATH to a local RailsPress engine checkout" if configured_path.nil? || configured_path.empty?
     @engine_path = Pathname(configured_path).expand_path
     skip "RAILSPRESS_ENGINE_PATH is not a RailsPress engine checkout" unless engine_checkout?
+    @agent_command = configured_agent_command
   end
 
   def test_real_cli_bootstrap_exchange_persistence_and_prime
@@ -48,12 +49,12 @@ class LiveEngineFlowTest < Minitest::Test
           token_file: "$HOME/.railspress/tokens/live-engine-#{port}"
         )
 
-        trust = run_command(RbConfig.ruby, COMMAND, "config", "trust", "--start", project, home:)
+        trust = run_command(*@agent_command, "config", "trust", "--start", project, home:)
         assert trust.success?, trust.stderr
 
         bootstrap_token = bootstrap_file.binread.chomp
         onboard = run_command(
-          RbConfig.ruby, COMMAND, "onboard", "--json", "--start", project,
+          *@agent_command, "onboard", "--json", "--start", project,
           home:, stdin: "#{bootstrap_token}\n"
         )
         bootstrap_token = nil
@@ -61,7 +62,7 @@ class LiveEngineFlowTest < Minitest::Test
         assert onboard.success?, "live onboard failed: #{onboard.stderr}"
         assert_equal "ok", JSON.parse(onboard.stdout).fetch("status")
 
-        prime = run_command(RbConfig.ruby, COMMAND, "prime", "--json", "--start", project, home:)
+        prime = run_command(*@agent_command, "prime", "--json", "--start", project, home:)
         assert_no_secret_output(prime)
         assert prime.success?, "live prime failed: #{prime.stderr}"
         payload = JSON.parse(prime.stdout)
@@ -80,6 +81,16 @@ class LiveEngineFlowTest < Minitest::Test
   end
 
   private
+
+  def configured_agent_command
+    configured_path = ENV["RAILSPRESS_LIVE_COMMAND"]
+    return [RbConfig.ruby, COMMAND] if configured_path.nil? || configured_path.empty?
+
+    path = Pathname(configured_path).expand_path
+    assert path.file?, "RAILSPRESS_LIVE_COMMAND must name an installed CLI executable"
+    assert path.executable?, "RAILSPRESS_LIVE_COMMAND is not executable"
+    [path.to_s]
+  end
 
   def engine_checkout?
     @engine_path.directory? &&

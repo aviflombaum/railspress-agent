@@ -75,7 +75,18 @@ Opt into the real engine integration:
 ```sh
 RAILSPRESS_LIVE_ENGINE=1 \
 RAILSPRESS_ENGINE_PATH=../railspress-engine/railspress \
-  bundle exec rake test:live
+bundle exec rake test:live
+```
+
+By default the live flow invokes the CLI from this checkout. To validate an
+installed release against the same real Engine flow, set
+`RAILSPRESS_LIVE_COMMAND` to its executable:
+
+```sh
+RAILSPRESS_LIVE_ENGINE=1 \
+RAILSPRESS_ENGINE_PATH=../railspress-engine/railspress \
+RAILSPRESS_LIVE_COMMAND="$HOME/.railspress/bin/railspress-agent" \
+bundle exec rake test:live
 ```
 
 This flow exercises:
