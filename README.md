@@ -33,7 +33,7 @@ Pin a release and select one adapter:
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \
   https://agent.railspress.org/install.sh | \
-  sh -s -- --version 0.1.2 --codex
+  sh -s -- --version 0.2.0 --codex
 ```
 
 Use `--claude` or `--all` for other adapter selections. Use `--no-adapters`
@@ -45,7 +45,7 @@ absolute release directory and pin its version:
 
 ```sh
 RAILSPRESS_RELEASE_DIR=/absolute/path/to/dist \
-  sh install.sh --version 0.1.2 --all
+  sh install.sh --version 0.2.0 --all
 ```
 
 The directory must contain `railspress-agent.tar.gz` and `SHA256SUMS`; the
@@ -109,6 +109,22 @@ railspress-agent config trust --start /path/to/project
 Never automate `--replace`. Review changed host, API base, and token path
 values before replacing a binding.
 
+For first-time setup, pipe the one-time bootstrap key to the onboarding command:
+
+```sh
+printf '%s\n' "$RAILSPRESS_BOOTSTRAP_TOKEN" \
+  | railspress-agent onboard --start /path/to/project --json
+```
+
+The command accepts the bootstrap key only on stdin, refuses to replace an
+existing site credential, stores only the exchanged API key, and verifies the
+engine through `/prime`. Returning sessions can verify configuration,
+credential, and API compatibility with:
+
+```sh
+railspress-agent prime --start /path/to/project --json
+```
+
 ## Configuration Model
 
 RailsPress separates commit-safe configuration, trust, and credentials:
@@ -121,7 +137,8 @@ The manifest and installed skill never contain bearer or bootstrap tokens.
 See [Project configuration](docs/project-configuration.md) and
 [Credentials](docs/credentials.md).
 
-Agents call `/prime` before writes and use its mount-aware endpoint paths.
+Agents run `railspress-agent prime --json` before writes and use its
+mount-aware endpoint paths.
 Drafts remain the default. Publishing and deletion always require explicit
 authority. See the canonical [Agent protocol](docs/agent-protocol.md).
 
@@ -132,7 +149,7 @@ Use the stable command for maintenance:
 ```sh
 railspress-agent doctor
 railspress-agent update
-railspress-agent update --version 0.1.2
+railspress-agent update --version 0.2.0
 railspress-agent rollback
 railspress-agent uninstall --dry-run
 railspress-agent uninstall
@@ -203,12 +220,14 @@ publisher provenance for immutable release assets. See
 
 - `AGENTS.md` provides vendor-neutral RailsPress instructions.
 - `docs/agent-protocol.md` defines the API workflow.
+- `docs/cli-api.md` defines stable `prime`/`onboard` JSON, error, and recovery contracts.
 - `docs/project-configuration.md` defines `RAILSPRESS.md` discovery and trust.
 - `docs/credentials.md` defines credential storage and permissions.
 - `docs/bootstrap.md` defines one-time bootstrap exchange.
+- [`CHANGELOG.md`](CHANGELOG.md) records release-level changes.
 - `adapters/codex/railspress/SKILL.md` provides the generic Codex skill.
 - `adapters/claude/railspress/SKILL.md` provides the generic Claude skill.
-- `bin/railspress-agent` provides the stable lifecycle command.
+- `bin/railspress-agent` provides stable lifecycle, onboarding, and API-prime commands.
 - `scripts/store-token` stores a site-scoped API token atomically.
 - `scripts/check-project-config` retains the configuration compatibility entrypoint.
 - `scripts/trust-project-config` retains the trust compatibility entrypoint.

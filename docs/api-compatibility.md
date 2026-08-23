@@ -19,6 +19,11 @@ features as unavailable while retaining baseline operations. It tolerates
 unknown response fields. A removed/renamed required baseline field or a
 different API major is incompatible and must stop writes.
 
+This baseline now ships in `RailspressAgent::PrimeResponse` and is exposed by
+`railspress-agent prime --json`. Required defaults, capability flags, and
+baseline endpoints are type-checked; `posts.create: false` is compatible but
+marks creation unavailable. Unknown additive server data is preserved.
+
 ## Audited v1 Additions
 
 At the recorded engine revision, `/prime` advertises:

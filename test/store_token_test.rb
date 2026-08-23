@@ -101,7 +101,7 @@ class StoreTokenTest < Minitest::Test
     source = SCRIPT.read
 
     assert_match(/ARGV\.length\s*==\s*1/, source)
-    assert_match(/STDIN\.(?:binmode\.)?read/, source)
+    assert_match(/TokenInput\.read\(STDIN,\s*type:\s*:api\)/, source)
     refute_match(/ARGV\.(?:fetch|\[)\(?1/, source,
       "the token must never be accepted as the second process argument")
   end

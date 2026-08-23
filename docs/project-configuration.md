@@ -79,6 +79,11 @@ Before using a manifest:
 Verification with `${api_base}/prime` is still mandatory: syntax validation
 cannot detect a stale public URL or changed mount.
 
+After trust is established, use `railspress-agent onboard --start DIR --json`
+for a first-time bootstrap credential or `railspress-agent prime --start DIR
+--json` for an existing stored API key. Neither command creates or replaces a
+trust binding.
+
 Run `"$HOME/.railspress/bin/railspress-agent" config check` for discovery,
 validation, and trust verification. Add `--start DIR` to select the starting
 directory. It succeeds only when an owner-only binding beneath

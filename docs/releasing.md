@@ -56,8 +56,8 @@ and user-data preservation before tagging.
 Create and push a reviewed tag matching `VERSION`:
 
 ```sh
-git tag -s v0.1.2
-git push origin v0.1.2
+git tag -s v0.2.0
+git push origin v0.2.0
 ```
 
 The pinned release workflow then:
@@ -91,12 +91,12 @@ the artifact produced by the unprivileged build job.
 Verify the published release and archive:
 
 ```sh
-gh release verify v0.1.2 \
+gh release verify v0.2.0 \
   --repo aviflombaum/railspress-agent
-gh release download v0.1.2 \
+gh release download v0.2.0 \
   --repo aviflombaum/railspress-agent \
   --pattern railspress-agent.tar.gz
-gh release verify-asset v0.1.2 railspress-agent.tar.gz \
+gh release verify-asset v0.2.0 railspress-agent.tar.gz \
   --repo aviflombaum/railspress-agent
 gh attestation verify railspress-agent.tar.gz \
   --repo aviflombaum/railspress-agent \

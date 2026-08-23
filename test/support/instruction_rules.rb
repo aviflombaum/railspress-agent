@@ -5,6 +5,8 @@ module InstructionRules
     manifest_discovery: /RAILSPRESS\.md/i,
     rails_app_fallback: /ask.+Rails app|Where is the Rails application/i,
     prime_before_writes: %r{/prime}i,
+    stable_prime_command: /railspress-agent.+prime.+--json/i,
+    stable_onboard_command: /railspress-agent.+onboard.+--json/i,
     drafts_by_default: /draft.+default|default.+draft/i,
     explicit_publish: /publish.+explicit|explicit.+publish/i,
     transient_bootstrap: /bootstrap.+transient|transient.+bootstrap/i,

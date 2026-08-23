@@ -37,6 +37,19 @@ credential that appears to be safely outside the checkout.
 
 ## Loading a Returning Key
 
+The preferred returning-session path keeps credential reading inside the CLI:
+
+```sh
+"$HOME/.railspress/bin/railspress-agent" prime --start /path/to/project --json
+```
+
+This command requires matching trust before opening the token file, validates
+its ownership, mode, link count, size, line shape, and token type, and performs
+the bounded no-redirect `/prime` request without copying the token into `ENV`.
+
+The manual protocol below documents the underlying contract for clients that
+cannot use the stable command.
+
 Read the file as data; never source it:
 
 ```sh

@@ -1,139 +1,24 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-require "fileutils"
-require "securerandom"
-
-EXIT_INVALID_INPUT = 2
-EXIT_UNSAFE_PATH = 3
-EXIT_WRITE_FAILURE = 4
-EXIT_USAGE = 64
-TOKEN_PATTERN = /\Arp_[a-z0-9_]+_[a-f0-9]{12}_[a-f0-9]{64}\z/
+require_relative "../lib/railspress_agent/error"
+require_relative "../lib/railspress_agent/token_input"
+require_relative "../lib/railspress_agent/token_store"
 
 def fail_with(message, status)
   warn "store-token: #{message}"
   exit status
 end
 
-def expand_destination(argument, home, home_argument)
-  expanded = if argument == "$HOME"
-    home
-  elsif argument.start_with?("$HOME/")
-    File.join(home, argument.delete_prefix("$HOME/"))
-  elsif argument == home_argument
-    home
-  elsif argument.start_with?(home_argument + File::SEPARATOR)
-    File.join(home, argument.delete_prefix(home_argument + File::SEPARATOR))
-  else
-    argument
-  end
+fail_with("usage: store-token /absolute/token/file", 64) unless ARGV.length == 1
 
-  fail_with("destination must be an absolute path", EXIT_UNSAFE_PATH) unless expanded.start_with?(File::SEPARATOR)
-  File.expand_path(expanded)
-end
-
-def ensure_safe_directory(path, managed_root:, uid:)
-  current = File::SEPARATOR
-  path.split(File::SEPARATOR).reject(&:empty?).each do |component|
-    current = File.join(current, component)
-
-    begin
-      stat = File.lstat(current)
-      fail_with("unsafe symlink in destination path: #{current}", EXIT_UNSAFE_PATH) if stat.symlink?
-      fail_with("destination parent is not a directory: #{current}", EXIT_UNSAFE_PATH) unless stat.directory?
-    rescue Errno::ENOENT
-      begin
-        Dir.mkdir(current, 0o700)
-      rescue SystemCallError => e
-        fail_with("cannot create destination directory #{current}: #{e.message}", EXIT_WRITE_FAILURE)
-      end
-      stat = File.lstat(current)
-    end
-
-    next unless current == managed_root || current.start_with?(managed_root + File::SEPARATOR)
-
-    fail_with("destination directory is not owned by the current user: #{current}", EXIT_UNSAFE_PATH) unless stat.uid == uid
-    if (stat.mode & 0o200).zero?
-      fail_with("destination directory is not owner-writable: #{current}", EXIT_WRITE_FAILURE)
-    end
-    begin
-      File.chmod(0o700, current) unless (stat.mode & 0o777) == 0o700
-    rescue SystemCallError => e
-      fail_with("cannot secure destination directory #{current}: #{e.message}", EXIT_WRITE_FAILURE)
-    end
-  end
-end
-
-fail_with("usage: store-token /absolute/token/file", EXIT_USAGE) unless ARGV.length == 1
-
-home_value = ENV["HOME"]
-fail_with("HOME must be an absolute path", EXIT_UNSAFE_PATH) unless home_value&.start_with?(File::SEPARATOR)
-
-home_argument = File.expand_path(home_value)
-begin
-  home = File.realpath(home_argument)
-rescue SystemCallError => e
-  fail_with("cannot resolve HOME: #{e.message}", EXIT_UNSAFE_PATH)
-end
-token_root = File.join(home, ".railspress", "tokens")
-destination = expand_destination(ARGV.fetch(0), home, home_argument)
-
-unless destination.start_with?(token_root + File::SEPARATOR)
-  fail_with("destination must be a file under #{token_root}", EXIT_UNSAFE_PATH)
-end
-
-input = STDIN.binmode.read(4097) || "".b
-fail_with("token input is too long", EXIT_INVALID_INPUT) if input.bytesize > 4096 || !STDIN.eof?
-fail_with("token input contains a NUL byte", EXIT_INVALID_INPUT) if input.include?("\0")
-
-token = input.end_with?("\n") ? input.delete_suffix("\n") : input
-if token.include?("\n") || token.include?("\r")
-  fail_with("expected exactly one token line", EXIT_INVALID_INPUT)
-end
-unless TOKEN_PATTERN.match?(token)
-  fail_with("refusing to persist an invalid or non-API token", EXIT_INVALID_INPUT)
-end
-
-File.umask(0o077)
-parent = File.dirname(destination)
-ensure_safe_directory(parent, managed_root: File.join(home, ".railspress"), uid: Process.uid)
+home = ENV["HOME"]
+fail_with("HOME must be an absolute path", 3) unless home&.start_with?(File::SEPARATOR)
 
 begin
-  existing = File.lstat(destination)
-  fail_with("refusing symlink destination: #{destination}", EXIT_UNSAFE_PATH) if existing.symlink?
-  fail_with("destination is not a regular file: #{destination}", EXIT_UNSAFE_PATH) unless existing.file?
-  fail_with("destination is not owned by the current user: #{destination}", EXIT_UNSAFE_PATH) unless existing.uid == Process.uid
-  fail_with("destination has multiple hard links: #{destination}", EXIT_UNSAFE_PATH) unless existing.nlink == 1
-rescue Errno::ENOENT
-  # A missing destination is the normal first-use case.
-rescue SystemCallError => e
-  fail_with("cannot inspect destination #{destination}: #{e.message}", EXIT_WRITE_FAILURE)
+  store = RailspressAgent::TokenStore.new(destination: ARGV.fetch(0), home:)
+  token = RailspressAgent::TokenInput.read(STDIN, type: :api)
+  puts store.write(token)
+rescue RailspressAgent::Error => error
+  fail_with(error.message, error.exit_status)
 end
-
-temporary = File.join(parent, ".#{File.basename(destination)}.tmp-#{Process.pid}-#{SecureRandom.hex(8)}")
-
-begin
-  File.open(temporary, File::WRONLY | File::CREAT | File::EXCL, 0o600) do |file|
-    file.write(token)
-    file.write("\n")
-    file.flush
-    file.fsync
-  end
-  File.chmod(0o600, temporary)
-  File.rename(temporary, destination)
-  begin
-    File.open(parent, File::RDONLY) { |directory| directory.fsync }
-  rescue Errno::EINVAL, Errno::ENOTSUP
-    # Some supported filesystems do not permit fsync on directories.
-  end
-rescue SystemCallError => e
-  fail_with("cannot store token at #{destination}: #{e.message}", EXIT_WRITE_FAILURE)
-ensure
-  begin
-    File.unlink(temporary) if File.exist?(temporary) || File.symlink?(temporary)
-  rescue SystemCallError
-    # The primary failure above is more useful and contains no credential data.
-  end
-end
-
-puts destination
