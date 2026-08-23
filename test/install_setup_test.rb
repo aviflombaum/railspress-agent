@@ -56,6 +56,58 @@ class InstallSetupTest < Minitest::Test
     end
   end
 
+  def test_automatic_mode_prompts_when_a_terminal_is_available
+    with_isolated_home do |home|
+      root = home.join(".railspress")
+      root.mkpath
+      root.chmod(0o755)
+      terminal = FakeTerminal.new("yes\nyes\n")
+      setup, paths = build_setup(home, terminal:, path_active: false)
+
+      action = setup.prepare
+      setup.finish(action)
+
+      assert_mode 0o700, root
+      assert_includes terminal.output.string, "Change permissions to 0700?"
+      assert_includes terminal.output.string, "is not on PATH"
+      assert_includes home.join(".zshrc").read, RailspressAgent::InstallSetup::PATH_MARKER
+      refute setup.send(:path_active?)
+      assert_equal Pathname(paths.home).join(".zshrc").to_s, action.profile
+    end
+  end
+
+  def test_automatic_mode_is_non_interactive_in_ci_even_with_a_terminal
+    with_isolated_home do |home|
+      root = home.join(".railspress")
+      root.mkpath
+      root.chmod(0o755)
+      terminal = FakeTerminal.new("yes\nyes\n")
+      setup, = build_setup(
+        home, terminal:, path_active: false,
+        extra_environment: {"CI" => "true"}
+      )
+
+      action = setup.prepare
+      setup.finish(action)
+
+      assert_mode 0o755, root
+      assert_empty terminal.output.string
+      refute home.join(".zshrc").exist?
+    end
+  end
+
+  def test_explicit_non_interactive_mode_overrides_an_available_terminal
+    terminal = FakeTerminal.new("yes\n")
+    with_setup(terminal:, path_active: false) do |setup, paths, _output|
+      action = setup.prepare(interactive: false)
+      setup.finish(action)
+
+      assert_nil action.profile
+      assert_empty terminal.output.string
+      refute Pathname(paths.home).join(".zshrc").exist?
+    end
+  end
+
   def test_interactive_repair_requires_a_terminal_when_a_question_is_needed
     with_isolated_home do |home|
       root = home.join(".railspress")
@@ -194,11 +246,13 @@ class InstallSetupTest < Minitest::Test
     end
   end
 
-  def build_setup(home, shell: "/bin/zsh", terminal: false, path_active: true)
+  def build_setup(home, shell: "/bin/zsh", terminal: false, path_active: true, extra_environment: {})
     paths = RailspressAgent::Paths.new(environment: sanitized_environment(home:))
     path = ENV.fetch("PATH")
     path = "#{paths.bin_root}#{File::PATH_SEPARATOR}#{path}" if path_active
-    environment = sanitized_environment(home:, extra: {"SHELL" => shell, "PATH" => path})
+    environment = sanitized_environment(
+      home:, extra: {"SHELL" => shell, "PATH" => path}.merge(extra_environment)
+    )
     output = StringIO.new
     setup = RailspressAgent::InstallSetup.new(paths:, environment:, output:, terminal:)
     [setup, paths, output]

@@ -33,7 +33,7 @@ Pin a release and select one adapter:
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \
   https://agent.railspress.org/install.sh | \
-  sh -s -- --version 0.1.1 --codex
+  sh -s -- --version 0.1.2 --codex
 ```
 
 Use `--claude` or `--all` for other adapter selections. Use `--no-adapters`
@@ -45,21 +45,24 @@ absolute release directory and pin its version:
 
 ```sh
 RAILSPRESS_RELEASE_DIR=/absolute/path/to/dist \
-  sh install.sh --version 0.1.1 --all
+  sh install.sh --version 0.1.2 --all
 ```
 
 The directory must contain `railspress-agent.tar.gz` and `SHA256SUMS`; the
 installer retains its normal checksum and archive safety checks.
 
-The installer never uses `sudo` and is noninteractive by default. For a guided
-install that can ask before tightening an existing RailsPress directory or
-updating your shell startup file, use:
+The installer never uses `sudo`. When a controlling terminal is available and
+`CI` is not enabled, it automatically asks before tightening an existing
+RailsPress directory or updating your shell startup file. A plain install is
+therefore guided when it can be and noninteractive in automation:
 
 ```sh
-sh railspress-install.sh --interactive
+sh railspress-install.sh
 ```
 
-For explicit unattended setup, use `--fix-permissions` and `--add-to-path`.
+Use `--non-interactive` to suppress prompts or `--interactive` to require them.
+For explicit unattended setup changes, use `--fix-permissions` and
+`--add-to-path`.
 The installer detects zsh, bash, and POSIX sh startup files. Use an absolute,
 HOME-scoped override for a custom layout:
 
@@ -129,7 +132,7 @@ Use the stable command for maintenance:
 ```sh
 railspress-agent doctor
 railspress-agent update
-railspress-agent update --version 0.1.1
+railspress-agent update --version 0.1.2
 railspress-agent rollback
 railspress-agent uninstall --dry-run
 railspress-agent uninstall
@@ -155,7 +158,8 @@ Source adapters link directly to the checkout and follow local edits.
 The source wrappers accept the same setup options:
 
 ```sh
-scripts/install-all --interactive
+scripts/install-all
+scripts/install-all --non-interactive
 scripts/install-all --fix-permissions --add-to-path
 ```
 

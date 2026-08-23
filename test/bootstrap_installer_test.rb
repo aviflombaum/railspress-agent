@@ -34,6 +34,7 @@ class BootstrapInstallerTest < Minitest::Test
       assert_equal "--sha256", arguments[4]
       assert_match(/\A[a-f0-9]{64}\z/, arguments[5])
       assert_equal ["--adapters", "codex"], arguments[6, 2]
+      assert_includes arguments, "--non-interactive"
       refute File.exist?(archive_argument), "bootstrap temporary archive was not cleaned up"
       environment = fixture[:handoff_env].read
       assert_includes environment, "CODEX_HOME=#{codex_home}"
@@ -189,6 +190,58 @@ class BootstrapInstallerTest < Minitest::Test
       environment = fixture[:handoff_env].read
       assert_includes environment, "SHELL=/bin/zsh"
       refute_includes environment, "RAILSPRESS_"
+    end
+  end
+
+  def test_explicit_non_interactive_mode_is_forwarded
+    with_bootstrap_fixture do |fixture|
+      result = run_bootstrap(fixture, "--version", VERSION, "--non-interactive")
+
+      assert result.success?, result.stderr
+      arguments = fixture[:handoff_log].read.lines.map(&:chomp)
+      assert_includes arguments, "--non-interactive"
+      refute_includes arguments, "--interactive"
+    end
+  end
+
+  def test_automatic_mode_uses_a_controlling_terminal_outside_ci
+    with_bootstrap_fixture do |fixture|
+      terminal_bin = write_terminal_detecting_ruby(fixture)
+      result = run_bootstrap(fixture, "--version", VERSION, env: {
+        "PATH" => "#{terminal_bin}:#{fixture[:bin]}:#{ENV.fetch('PATH')}"
+      })
+
+      assert result.success?, result.stderr
+      arguments = fixture[:handoff_log].read.lines.map(&:chomp)
+      assert_includes arguments, "--interactive"
+      refute_includes arguments, "--non-interactive"
+    end
+  end
+
+  def test_automatic_mode_stays_non_interactive_in_ci_with_a_terminal
+    with_bootstrap_fixture do |fixture|
+      terminal_bin = write_terminal_detecting_ruby(fixture)
+      result = run_bootstrap(fixture, "--version", VERSION, env: {
+        "CI" => "true",
+        "PATH" => "#{terminal_bin}:#{fixture[:bin]}:#{ENV.fetch('PATH')}"
+      })
+
+      assert result.success?, result.stderr
+      arguments = fixture[:handoff_log].read.lines.map(&:chomp)
+      assert_includes arguments, "--non-interactive"
+      refute_includes arguments, "--interactive"
+    end
+  end
+
+  def test_interaction_modes_are_mutually_exclusive_before_download
+    with_bootstrap_fixture do |fixture|
+      result = run_bootstrap(
+        fixture, "--version", VERSION, "--interactive", "--non-interactive"
+      )
+
+      refute result.success?
+      assert_match(/only one interaction mode/i, result.stderr)
+      refute fixture[:curl_log].exist?
     end
   end
 
@@ -499,6 +552,21 @@ class BootstrapInstallerTest < Minitest::Test
       esac
     SH
     path.chmod(0o755)
+  end
+
+  def write_terminal_detecting_ruby(fixture)
+    directory = fixture[:root].join("terminal-ruby-bin")
+    directory.mkpath
+    wrapper = directory.join("ruby")
+    wrapper.write(<<~SH)
+      #!/bin/sh
+      case "$*" in
+        *'File.open("/dev/tty"'*) exit 0 ;;
+      esac
+      exec #{Shellwords.escape(RbConfig.ruby)} "$@"
+    SH
+    wrapper.chmod(0o755)
+    directory
   end
 
   def run_bootstrap(fixture, *arguments, env: {})

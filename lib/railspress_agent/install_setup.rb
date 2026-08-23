@@ -22,11 +22,12 @@ module RailspressAgent
       @uid = uid
     end
 
-    def prepare(interactive: false, fix_permissions: false, add_to_path: false, profile: nil, dry_run: false)
+    def prepare(interactive: nil, fix_permissions: false, add_to_path: false, profile: nil, dry_run: false)
       if profile && !add_to_path
         raise UsageError.new("--profile requires --add-to-path", exit_status: 64, code: "usage")
       end
 
+      interactive = auto_interactive? if interactive.nil?
       prepare_permissions(interactive:, fix_permissions:, dry_run:)
       selected_profile = prepare_profile(interactive:, add_to_path:, profile:, dry_run:)
       Action.new(selected_profile)
@@ -221,11 +222,32 @@ module RailspressAgent
       terminal.close if @terminal == :auto && terminal
     end
 
+    def auto_interactive?
+      return false if ci_environment?
+
+      terminal_available?
+    end
+
+    def ci_environment?
+      value = @environment.fetch("CI", "").strip.downcase
+      !value.empty? && !%w[0 false no off].include?(value)
+    end
+
+    def terminal_available?
+      unless @terminal == :auto
+        return @terminal.respond_to?(:write) && @terminal.respond_to?(:gets)
+      end
+
+      File.open("/dev/tty", "r+") { |terminal| terminal.tty? }
+    rescue SystemCallError
+      false
+    end
+
     def terminal_io
       unless @terminal == :auto
         return @terminal if @terminal.respond_to?(:write) && @terminal.respond_to?(:gets)
         raise UsageError.new(
-          "--interactive requires a controlling terminal; use explicit setup flags for unattended installs",
+          "interactive setup requires a controlling terminal; use --non-interactive or explicit setup flags for unattended installs",
           exit_status: 64,
           code: "no_terminal"
         )
@@ -234,7 +256,7 @@ module RailspressAgent
       File.open("/dev/tty", "r+")
     rescue SystemCallError
       raise UsageError.new(
-        "--interactive requires a controlling terminal; use explicit setup flags for unattended installs",
+        "interactive setup requires a controlling terminal; use --non-interactive or explicit setup flags for unattended installs",
         exit_status: 64,
         code: "no_terminal"
       )

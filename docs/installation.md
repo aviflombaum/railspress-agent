@@ -24,9 +24,11 @@ curl --proto '=https' --tlsv1.2 -fsS \
   https://agent.railspress.org/install.sh | sh
 ```
 
-The installer is noninteractive by default. It selects every detected supported
-runtime. If no runtime is detected, it installs the core command and prints
-follow-up adapter commands.
+The installer automatically enables guided setup when it can open a controlling
+terminal and `CI` is not enabled. It remains noninteractive in headless and CI
+environments. Adapter selection is independent: it selects every detected
+supported runtime, or installs the core command and prints follow-up adapter
+commands when no runtime is detected.
 
 A failed pipeline can sometimes report only the final shell's status. Use the
 inspect-first form for the clearest download and execution boundary:
@@ -42,7 +44,7 @@ sh railspress-install.sh
 Install an exact release:
 
 ```sh
-sh railspress-install.sh --version 0.1.1 --all
+sh railspress-install.sh --version 0.1.2 --all
 ```
 
 Use this pipeline form when flags are required without a local installer file:
@@ -50,21 +52,21 @@ Use this pipeline form when flags are required without a local installer file:
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \
   https://agent.railspress.org/install.sh | \
-  sh -s -- --version 0.1.1 --claude
+  sh -s -- --version 0.1.2 --claude
 ```
 
 Use `--no-adapters` to install only the release core. This option supports an
 explicit migration from managed source adapter links.
 
-Run a guided install through a reviewed local script or a pipeline. Prompts use
-the controlling terminal rather than the script's standard input:
+Run a guided install through a reviewed local script or a pipeline. No flag is
+normally needed: prompts use the controlling terminal rather than the script's
+standard input:
 
 ```sh
-sh railspress-install.sh --interactive
+sh railspress-install.sh
 
 curl --proto '=https' --tlsv1.2 -fsS \
-  https://agent.railspress.org/install.sh | \
-  sh -s -- --interactive
+  https://agent.railspress.org/install.sh | sh
 ```
 
 Interactive mode may offer two independent changes, each defaulting to no:
@@ -74,8 +76,9 @@ Interactive mode may offer two independent changes, each defaulting to no:
 - append one managed PATH block to the detected shell startup file.
 
 It never offers to repair a symlink, non-directory, or foreign-owned path.
-Without a controlling terminal, consent-dependent setup fails before making
-the proposed change.
+Without a controlling terminal, or when `CI` is enabled, the installer skips
+prompts and makes no consent-dependent setup changes. Use `--interactive` to
+require guided behavior or `--non-interactive` to suppress it explicitly.
 
 Use explicit flags for unattended setup:
 
@@ -100,14 +103,14 @@ its managed block or a recognizable existing RailsPress PATH entry.
 Preview download, validation, and adapter selection without durable writes:
 
 ```sh
-sh railspress-install.sh --version 0.1.1 --all --dry-run
+sh railspress-install.sh --version 0.1.2 --all --dry-run
 ```
 
 Install from release assets already present on the local machine:
 
 ```sh
 RAILSPRESS_RELEASE_DIR=/absolute/path/to/dist \
-  sh railspress-install.sh --version 0.1.1 --all
+  sh railspress-install.sh --version 0.1.2 --all
 ```
 
 The directory must be an absolute, current-user-owned, non-symlink directory
@@ -153,8 +156,8 @@ $HOME/.railspress/bindings/
 ```
 
 Install, update, rollback, and uninstall never read or modify those paths.
-Only an installation explicitly run with `--interactive` consent or
-`--add-to-path` may edit a validated shell startup file.
+Only an installation with terminal consent or `--add-to-path` may edit a
+validated shell startup file. `--non-interactive` suppresses consent prompts.
 
 Add the stable command directory to the current shell when necessary:
 
@@ -184,7 +187,7 @@ Preview or apply an update:
 ```sh
 railspress-agent update --dry-run
 railspress-agent update
-railspress-agent update --version 0.1.1
+railspress-agent update --version 0.1.2
 ```
 
 Roll back without network access:
@@ -192,7 +195,7 @@ Roll back without network access:
 ```sh
 railspress-agent rollback --dry-run
 railspress-agent rollback
-railspress-agent rollback 0.1.1
+railspress-agent rollback 0.1.2
 ```
 
 Remove one adapter or the complete managed application:
@@ -230,7 +233,8 @@ They accept the same guided and explicit setup options as the release
 installer:
 
 ```sh
-scripts/install-all --interactive
+scripts/install-all
+scripts/install-all --non-interactive
 scripts/install-all --fix-permissions --add-to-path
 scripts/install-all --add-to-path --profile "$HOME/.zshrc"
 ```
@@ -313,7 +317,7 @@ repository and workflow.
 Download an exact asset before verifying it:
 
 ```sh
-gh release download v0.1.1 \
+gh release download v0.1.2 \
   --repo aviflombaum/railspress-agent \
   --pattern railspress-agent.tar.gz
 ```
@@ -321,9 +325,9 @@ gh release download v0.1.1 \
 Verify the immutable release and downloaded asset:
 
 ```sh
-gh release verify v0.1.1 \
+gh release verify v0.1.2 \
   --repo aviflombaum/railspress-agent
-gh release verify-asset v0.1.1 railspress-agent.tar.gz \
+gh release verify-asset v0.1.2 railspress-agent.tar.gz \
   --repo aviflombaum/railspress-agent
 gh attestation verify railspress-agent.tar.gz \
   --repo aviflombaum/railspress-agent \

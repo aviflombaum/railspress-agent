@@ -16,13 +16,15 @@ MAX_CHECKSUM_BYTES="1024"
 usage() {
   printf '%s\n' \
     'Usage: install.sh [--version VERSION] [--codex|--claude|--all|--no-adapters]' \
-    '                  [--interactive] [--fix-permissions] [--add-to-path]' \
+    '                  [--interactive|--non-interactive]' \
+    '                  [--fix-permissions] [--add-to-path]' \
     '                  [--profile FILE] [--dry-run] [--help]' \
     '' \
     'Installs the latest stable RailsPress Agent release unless --version is given.' \
     'Set RAILSPRESS_RELEASE_DIR to an absolute local directory containing' \
     'railspress-agent.tar.gz and SHA256SUMS; this requires --version.' \
-    'The installer is noninteractive by default; setup changes require explicit consent or flags.'
+    'Setup is interactive when a controlling terminal is available outside CI.' \
+    'Explicit interaction flags override automatic terminal detection.'
 }
 
 fail() {
@@ -35,6 +37,7 @@ ADAPTERS=""
 ADAPTERS_EXPLICIT=0
 DRY_RUN=0
 INTERACTIVE=0
+INTERACTION_EXPLICIT=0
 FIX_PERMISSIONS=0
 ADD_TO_PATH=0
 PROFILE=""
@@ -58,7 +61,15 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     --interactive)
+      [ "$INTERACTION_EXPLICIT" -eq 0 ] || fail "choose only one interaction mode"
       INTERACTIVE=1
+      INTERACTION_EXPLICIT=1
+      shift
+      ;;
+    --non-interactive)
+      [ "$INTERACTION_EXPLICIT" -eq 0 ] || fail "choose only one interaction mode"
+      INTERACTIVE=0
+      INTERACTION_EXPLICIT=1
       shift
       ;;
     --fix-permissions)
@@ -131,6 +142,25 @@ if ! ruby_clean -e '
   exit((parts.call(RUBY_VERSION) <=> parts.call(ARGV[0])).negative? ? 1 : 0)
 ' "$MINIMUM_RUBY"; then
   fail "Ruby $MINIMUM_RUBY or newer is required (found $(ruby_clean -e 'print RUBY_VERSION'))"
+fi
+
+if [ "$INTERACTION_EXPLICIT" -eq 0 ]; then
+  case "${CI-}" in
+    ""|0|false|FALSE|no|NO|off|OFF)
+      if ruby_clean -e '
+        begin
+          terminal = File.open("/dev/tty", "r+")
+          exit(terminal.tty? ? 0 : 1)
+        rescue SystemCallError
+          exit 1
+        ensure
+          terminal&.close
+        end
+      '; then
+        INTERACTIVE=1
+      fi
+      ;;
+  esac
 fi
 
 if ! ruby_clean -rdigest -rfileutils -ripaddr -rjson -rnet/http -ropenssl \
@@ -409,6 +439,8 @@ if [ "$DRY_RUN" -eq 1 ]; then
 fi
 if [ "$INTERACTIVE" -eq 1 ]; then
   set -- "$@" --interactive
+else
+  set -- "$@" --non-interactive
 fi
 if [ "$FIX_PERMISSIONS" -eq 1 ]; then
   set -- "$@" --fix-permissions

@@ -13,7 +13,8 @@ module RailspressAgent
       Commands:
         version
         help [COMMAND]
-        install codex|claude|all [--source PATH] [--interactive] [--fix-permissions]
+        install codex|claude|all [--source PATH] [--interactive|--non-interactive]
+          [--fix-permissions]
           [--add-to-path] [--profile FILE] [--dry-run]
         migrate-source-install codex|claude|all [--dry-run]
         doctor [--start DIR] [--json]
@@ -219,11 +220,12 @@ module RailspressAgent
     end
 
     def install_setup_defaults
-      { interactive: false, fix_permissions: false, add_to_path: false, profile: nil }
+      { interactive: nil, fix_permissions: false, add_to_path: false, profile: nil }
     end
 
     def add_install_setup_options(parser, options)
-      parser.on("--interactive") { options[:interactive] = true }
+      parser.on("--interactive") { set_interaction_mode(options, true) }
+      parser.on("--non-interactive") { set_interaction_mode(options, false) }
       parser.on("--fix-permissions") { options[:fix_permissions] = true }
       parser.on("--add-to-path") { options[:add_to_path] = true }
       parser.on("--profile FILE") { |value| options[:profile] = value }
@@ -231,6 +233,13 @@ module RailspressAgent
 
     def install_setup_arguments(options)
       options.slice(:interactive, :fix_permissions, :add_to_path, :profile)
+    end
+
+    def set_interaction_mode(options, value)
+      if !options[:interactive].nil? && options[:interactive] != value
+        raise UsageError.new("choose only one interaction mode", exit_status: 64, code: "usage")
+      end
+      options[:interactive] = value
     end
 
     def extract_dry_run!(arguments)

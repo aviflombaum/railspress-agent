@@ -37,6 +37,19 @@ class CliTest < Minitest::Test
       assert_equal 0, status
       assert_includes output, "migrate-source-install"
       assert_includes output, "token store TOKEN_FILE"
+      assert_includes output, "--non-interactive"
+    end
+  end
+
+  def test_interaction_modes_are_mutually_exclusive
+    with_isolated_home do |home|
+      status, _output, error = run_cli([
+        "install", "codex", "--source", ROOT.to_s,
+        "--interactive", "--non-interactive"
+      ], home:)
+
+      assert_equal 64, status
+      assert_match(/only one interaction mode/i, error)
     end
   end
 
@@ -86,7 +99,7 @@ class CliTest < Minitest::Test
     end
   end
 
-  def test_interactive_source_install_reads_consent_from_the_controlling_terminal
+  def test_source_install_automatically_reads_consent_from_the_controlling_terminal
     with_isolated_home do |home|
       railspress = home.join(".railspress")
       railspress.mkpath
@@ -106,7 +119,7 @@ class CliTest < Minitest::Test
           environment,
           RbConfig.ruby,
           ROOT.join("bin", "railspress-agent").to_s,
-          "install", "codex", "--source", ROOT.to_s, "--interactive"
+          "install", "codex", "--source", ROOT.to_s
         ) do |reader, writer, pid|
           until output.include?("Change permissions to 0700?")
             output << reader.readpartial(1024)
