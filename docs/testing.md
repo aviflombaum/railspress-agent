@@ -25,6 +25,11 @@ bundle exec rake test:all
 The ordinary contract flow skips its live engine case unless explicitly
 enabled. CI runs supported Ruby versions on fixed Ubuntu and macOS runners.
 
+`test/integration/cli_api_flow_test.rb` always exercises a real CLI process
+against a deterministic loopback API: config trust, stdin-only onboarding,
+secure persistence, onboarding prime verification, and a returning-session
+`prime --json`. It uses no real credentials or external network service.
+
 ## Local Engine Source Contract
 
 The default sibling layout is:

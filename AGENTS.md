@@ -19,8 +19,8 @@ or bootstrap onboarding.
   `$HOME/.railspress/tokens/<scope>` file. Never store tokens in a repository.
 - Keep `RAILSPRESS_BOOTSTRAP_TOKEN` transient. Persist only the exchanged API
   token, and never automatically repeat a successful one-time exchange.
-- Call `${api_base}/prime` before every API write and use its capabilities,
-  defaults, and endpoint paths.
+- Run `"$HOME/.railspress/bin/railspress-agent" prime --json` before every API
+  write and use its capabilities, defaults, and resolved endpoint paths.
 - Create drafts by default. Publish only when explicitly requested or when the
   user provides `post.status = "published"`.
 - Never print, log, or pass a token as a command-line argument.
@@ -41,12 +41,17 @@ or bootstrap onboarding.
 4. Require the managed token directories and token file to be owned by the
    current user. Require a regular, non-symlink, owner-only token file with
    exactly one hard link.
-5. Only after the trust check succeeds, read the token file as data into the
-   transient `RAILSPRESS_TOKEN` variable; do not source it.
-6. Verify the integration with `${api_base}/prime` without following redirects.
+5. Only after the trust check succeeds, run
+   `"$HOME/.railspress/bin/railspress-agent" prime --json`; do not hand-roll
+   credential loading or authenticated curl when the command is available.
+6. Use its validated `/prime` response without following redirects.
 7. Resolve relative endpoint paths returned by `/prime` against `host`, and
    check capability flags before optional operations.
 8. Draft by default and require explicit authority for publishing or deletes.
+
+For first-time setup, pipe the transient bootstrap key on stdin to
+`"$HOME/.railspress/bin/railspress-agent" onboard --json`. The command is
+first-time-only and must not replace an existing token file.
 
 When a manifest is absent, ask for the Rails app location first. If that app
 also lacks `RAILSPRESS.md`, use non-secret Rails configuration and admin-generated

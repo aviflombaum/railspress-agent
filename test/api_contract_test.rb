@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "../lib/railspress_agent"
 
 class ApiContractTest < Minitest::Test
   REQUIRED_PRIME_PATHS = [
@@ -10,29 +11,6 @@ class ApiContractTest < Minitest::Test
     %w[data endpoints prime],
     %w[data endpoints posts]
   ].freeze
-
-  def dig_present?(payload, path)
-    value = payload
-    path.each do |key|
-      return false unless value.is_a?(Hash) && value.key?(key)
-      value = value[key]
-    end
-    true
-  end
-
-  def valid_v1_prime?(payload)
-    REQUIRED_PRIME_PATHS.all? { |path| dig_present?(payload, path) } && payload.dig("data", "version") == "v1"
-  end
-
-  def baseline_capabilities(payload)
-    capabilities = payload.dig("data", "capabilities") || {}
-    {
-      "posts" => capabilities.fetch("posts", {"create" => true}),
-      "post_imports" => capabilities.fetch("post_imports", {"create" => false, "read" => false, "formats" => []}),
-      "post_media" => capabilities.fetch("post_media", {"inline_images" => false, "header_image" => false, "gallery_images" => false}),
-      "taxonomies" => capabilities.fetch("taxonomies", {"categories" => false, "tags" => false})
-    }
-  end
 
   def classify_response(status:, content_type:, body:)
     json = content_type.to_s.downcase.include?("json")
@@ -46,13 +24,13 @@ class ApiContractTest < Minitest::Test
     current = parse_json_fixture("prime_current.json")
     minimal = parse_json_fixture("prime_minimal_v1.json")
 
-    assert valid_v1_prime?(current)
-    assert valid_v1_prime?(minimal)
+    RailspressAgent::PrimeResponse.new(payload: current, host: "https://blog.example.test")
+    minimal_response = RailspressAgent::PrimeResponse.new(payload: minimal, host: "https://blog.example.test")
     assert_equal %w[html markdown plain auto], current.dig("data", "capabilities", "posts", "content_formats")
     assert_equal %w[md markdown txt zip], current.dig("data", "capabilities", "post_imports", "formats")
     assert current.dig("data", "future_additive_field", "accepted"), "unknown additive fields must be tolerated"
 
-    fallback = baseline_capabilities(minimal)
+    fallback = minimal_response.normalized_capabilities
     assert_equal false, fallback.dig("post_media", "inline_images")
     assert_equal [], fallback.dig("post_imports", "formats")
   end
@@ -62,19 +40,24 @@ class ApiContractTest < Minitest::Test
       payload = Marshal.load(Marshal.dump(parse_json_fixture("prime_minimal_v1.json")))
       parent = path[0...-1].reduce(payload) { |value, key| value.fetch(key) }
       parent.delete(path.last)
-      refute valid_v1_prime?(payload), "prime remained valid without #{path.join('.')}"
+      assert_raises(RailspressAgent::IncompatibleApiError, "prime remained valid without #{path.join('.')}") do
+        RailspressAgent::PrimeResponse.new(payload:, host: "https://blog.example.test")
+      end
     end
 
     incompatible = parse_json_fixture("prime_minimal_v1.json")
     incompatible["data"]["version"] = "v2"
-    refute valid_v1_prime?(incompatible)
+    assert_raises(RailspressAgent::IncompatibleApiError) do
+      RailspressAgent::PrimeResponse.new(payload: incompatible, host: "https://blog.example.test")
+    end
   end
 
   def test_bootstrap_token_is_extracted_only_from_the_api_key_token_path
     fixture = ROOT.join("test", "fixtures", "api", "bootstrap_exchange_201.json").read
     payload = JSON.parse(fixture.sub("__RUNTIME_API_TOKEN__", api_token))
 
-    assert_secret_equal api_token, payload.dig("data", "api_key", "token")
+    response = RailspressAgent::BootstrapResponse.new(payload:)
+    assert_secret_equal api_token, response.api_token
     refute payload.dig("data", "token")
     refute payload.dig("token")
     refute fixture.match?(TOKEN_PATTERN), "fixture must remain sanitized on disk"

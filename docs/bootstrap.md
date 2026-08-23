@@ -32,6 +32,23 @@ bootstrap `Authorization` header must never be forwarded to its target.
 
 ## One-Time Exchange
 
+The preferred flow is the stable first-time-only command:
+
+```sh
+printf '%s\n' "$RAILSPRESS_BOOTSTRAP_TOKEN" \
+  | "$HOME/.railspress/bin/railspress-agent" onboard --start /path/to/project --json
+```
+
+It requires an already matching trust binding, preflights the canonical token
+destination before reading stdin, sends at most one exchange request without
+redirects or retries, atomically stores only the returned API key, re-reads it
+through the production credential checks, and verifies `/prime`. It refuses an
+existing destination before consuming the bootstrap key; credential rotation
+is a separate administrator-authorized operation.
+
+The protocol below is retained for compatibility reasoning and manual recovery,
+not as the preferred agent action when `onboard` is available.
+
 1. Keep the provided value only in `RAILSPRESS_BOOTSTRAP_TOKEN`.
 2. After the project trust check succeeds, `POST` it as a bearer credential to
    the configured exchange endpoint without following redirects.
@@ -78,6 +95,10 @@ If persistence fails after a successful exchange:
 - if the key is lost, have an administrator revoke/rotate it and issue a new
   bootstrap key.
 
-If persistence succeeds but verification fails, preserve any prior credential
-for rollback, diagnose the manifest/mount or new key, and never restore or log
-the bootstrap value.
+If persistence succeeds but verification fails, `onboard` leaves the newly
+minted token at the canonical path. Diagnose with `railspress-agent prime
+--json`; do not replay the bootstrap exchange or log the bootstrap value.
+
+An `exchange_outcome_unknown` result means a timeout, reset, `429`, or server
+error occurred after the one-time POST began. Inspect or revoke the bootstrap
+and any exchanged key in RailsPress admin before issuing another bootstrap key.

@@ -38,6 +38,19 @@ class ArchiveTest < Minitest::Test
     end
   end
 
+  def test_real_source_package_inventory_includes_api_runtime
+    files = Archive.package_files(ROOT.to_s).map(&:first)
+    %w[
+      lib/railspress_agent/http_client.rb
+      lib/railspress_agent/credential_reader.rb
+      lib/railspress_agent/prime_response.rb
+      lib/railspress_agent/prime_client.rb
+      lib/railspress_agent/token_store.rb
+      lib/railspress_agent/bootstrap_response.rb
+      lib/railspress_agent/onboarding.rb
+    ].each { |path| assert_includes files, path }
+  end
+
   def test_built_archive_round_trips_and_preserves_normalized_modes
     Dir.mktmpdir("railspress-archive-") do |temporary|
       source = create_source_tree(Pathname(temporary).join("source"))

@@ -23,10 +23,12 @@ module RailspressAgent
         uninstall [codex|claude|all] [--dry-run]
         config check [--start DIR]
         config trust [--start DIR] [--replace]
+        prime [--start DIR] [--json]
+        onboard [--start DIR] [--json]
         token store TOKEN_FILE
     TEXT
 
-    def initialize(arguments, environment: ENV, input: $stdin, output: $stdout, error: $stderr, terminal: :auto)
+    def initialize(arguments, environment: ENV, input: $stdin, output: $stdout, error: $stderr, terminal: :auto, http_client: nil)
       @arguments = arguments.dup
       @environment = environment
       @input = input
@@ -35,11 +37,12 @@ module RailspressAgent
       @paths = Paths.new(environment:)
       @lifecycle = Lifecycle.new(paths: @paths, environment:, output:)
       @install_setup = InstallSetup.new(paths: @paths, environment:, output:, terminal:)
+      @http_client = http_client || HttpClient.new
     end
 
     def run
       command = @arguments.shift
-      case command
+      status = case command
       when "version", "--version" then version
       when "help", "--help", "-h", nil then help
       when "install" then install
@@ -49,12 +52,14 @@ module RailspressAgent
       when "rollback" then rollback
       when "uninstall" then uninstall
       when "config" then config
+      when "prime" then prime
+      when "onboard" then onboard
       when "token" then token
       when "internal-install-archive" then internal_install_archive
       else
         raise UsageError.new("unknown command: #{command}\n#{USAGE}", exit_status: 64, code: "usage")
       end
-      0
+      status || 0
     rescue Error => exception
       @error.puts "railspress-agent: #{exception.message}"
       exception.exit_status
@@ -166,22 +171,68 @@ module RailspressAgent
       unless %w[check trust].include?(action)
         raise UsageError.new("config requires check or trust", exit_status: 64, code: "usage")
       end
-      project_config = File.expand_path("../../scripts/lib/project_config", __dir__)
-      require project_config
-      parsed = RailsPressProjectConfig.parse_start(
+      parsed = ProjectConfig.parse_start(
         @arguments,
         usage: "usage: railspress-agent config #{action} [--start DIR]#{action == "trust" ? " [--replace]" : ""}",
         allow_replace: action == "trust"
       )
-      result = if parsed.is_a?(RailsPressProjectConfig::Result)
+      result = if parsed.is_a?(ProjectConfig::Result)
         parsed
       else
         start, replace = parsed
-        validation = RailsPressProjectConfig.validate(start, environment: @environment)
-        action == "trust" ? RailsPressProjectConfig.trust(validation, replace:) : RailsPressProjectConfig.check_trust(validation)
+        validation = ProjectConfig.validate(start, environment: @environment)
+        action == "trust" ? ProjectConfig.trust(validation, replace:) : ProjectConfig.check_trust(validation)
       end
       @output.puts JSON.generate(result.payload)
       raise Error.new("project configuration command failed", exit_status: result.exit_status, code: "project_config") unless result.exit_status.zero?
+    end
+
+    def prime
+      options = api_options!("prime")
+      present_api_command(json: options[:json]) do
+        context = trusted_context(options[:start])
+        response = PrimeClient.new(
+          context:,
+          credential_reader: CredentialReader.new(context:),
+          http: @http_client
+        ).call
+        if options[:json]
+          @output.puts JSON.generate(prime_payload(context, response))
+        else
+          print_prime(context, response)
+        end
+      end
+    end
+
+    def onboard
+      options = api_options!("onboard")
+      present_api_command(json: options[:json], milestones: true) do
+        context = trusted_context(options[:start])
+        store = TokenStore.new(destination: context.canonical_token_path, home: context.home)
+        reader = CredentialReader.new(context:)
+        prime_client = PrimeClient.new(context:, http: @http_client)
+        result = Onboarding.new(
+          context:, input: @input, token_store: store, credential_reader: reader,
+          http: @http_client, prime_client:
+        ).call
+        if options[:json]
+          payload = {
+            "status" => "ok", "manifest_path" => context.manifest_path,
+            "host" => context.canonical_host, "api_base" => context.canonical_api_base,
+            "stored" => true, "prime" => { "version" => result.prime_response.version }
+          }
+          key_status = result.prime_response.key&.fetch("status", nil)
+          payload["prime"]["key_status"] = key_status if key_status
+          @output.puts JSON.generate(payload)
+        else
+          @output.puts "RailsPress onboarding completed."
+          @output.puts "Project: #{context.manifest_path}"
+          @output.puts "Host: #{context.canonical_host}"
+          @output.puts "API token stored securely."
+          suffix = result.prime_response.key&.fetch("status", nil)
+          @output.puts "Prime: RailsPress API #{result.prime_response.version}#{suffix ? " (key #{suffix})" : ""}"
+        end
+      end
     end
 
     def token
@@ -197,6 +248,72 @@ module RailspressAgent
         "LANG" => "C"
       }
       exec(clean_environment, script, @arguments.fetch(0), in: @input, out: @output, err: @error, unsetenv_others: true)
+    end
+
+    def api_options!(command)
+      options = { json: false, start: Dir.pwd }
+      parser = OptionParser.new do |opts|
+        opts.on("--start DIR") { |value| options[:start] = value }
+        opts.on("--json") { options[:json] = true }
+      end
+      parser.parse!(@arguments)
+      ensure_no_arguments!
+      options
+    rescue OptionParser::ParseError => error
+      raise UsageError.new("#{error.message}; usage: railspress-agent #{command} [--start DIR] [--json]", exit_status: 64, code: "usage")
+    end
+
+    def trusted_context(start)
+      validation = ProjectConfig.validate(start, environment: @environment)
+      result = ProjectConfig.check_trust(validation)
+      return result.context if result.exit_status.zero?
+
+      status = result.payload.fetch(:status, result.payload["status"] || "project_config")
+      raise Error.new(
+        "project configuration is #{status}",
+        exit_status: result.exit_status,
+        code: status.to_s,
+        details: { "project" => result.payload }
+      )
+    end
+
+    def present_api_command(json:, milestones: false)
+      yield
+      0
+    rescue Error => exception
+      if json
+        payload = { "status" => "error", "code" => exception.code, "message" => exception.message }
+        payload.merge!(exception.details)
+        if milestones
+          defaults = Onboarding::MILESTONES.to_h { |name| [name, false] }
+          payload["milestones"] = defaults.merge(payload.fetch("milestones", {}))
+        end
+        @output.puts JSON.generate(payload)
+      else
+        @error.puts "railspress-agent: #{exception.message}"
+      end
+      exception.exit_status
+    end
+
+    def prime_payload(context, response)
+      {
+        "status" => "ok", "manifest_path" => context.manifest_path,
+        "host" => context.canonical_host, "api_base" => context.canonical_api_base,
+        **response.to_h
+      }
+    end
+
+    def print_prime(context, response)
+      @output.puts "RailsPress API #{response.version}"
+      @output.puts "Host: #{context.canonical_host}"
+      if response.key
+        label = [response.key["status"], response.key["name"] && "(#{response.key["name"]})"].compact.join(" ")
+        @output.puts "Key: #{label}"
+      end
+      @output.puts "Default post status: #{response.default_post_status}"
+      @output.puts "Publishing requires explicit status: #{response.publishing_explicit? ? "yes" : "no"}"
+      posts = response.normalized_capabilities.fetch("posts").select { |_name, enabled| enabled == true }.keys
+      @output.puts "Posts: #{posts.join(", ")}" unless posts.empty?
     end
 
     def internal_install_archive

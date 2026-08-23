@@ -58,11 +58,11 @@ hard link. Only after trust succeeds, read its single raw API key as data into t
 `RAILSPRESS_TOKEN`; never source the file or print, log, or pass the token as a
 command-line argument.
 
-Before every write, call `${api_base}/prime` with bearer authentication. Require
-JSON `data.version`, stop on an incompatible API major, and use returned
-defaults, capabilities, and endpoint paths. Resolve relative endpoints against
-`host`. Treat absent newer fields on v1 as unavailable optional features, not a
-failure of baseline post operations.
+Before every write, run `"$HOME/.railspress/bin/railspress-agent" prime --json`.
+Use its validated defaults, capabilities, and resolved endpoints, and stop on
+an incompatible API major. Do not hand-roll credential loading or authenticated
+curl when the stable command is available. Treat absent newer fields on v1 as
+unavailable optional features, not a failure of baseline post operations.
 
 Require HTTPS except for an explicit loopback development host. Disable
 automatic redirects for every authenticated request. Treat any redirect as
@@ -91,17 +91,16 @@ interception or configuration failure; never follow it or forward
 
 ## Bootstrap Onboarding
 
-Keep a bootstrap key only in transient `RAILSPRESS_BOOTSTRAP_TOKEN`. Exchange it
-once only after the project trust check succeeds, using the explicit
-admin/manifest connection details and without following redirects. Require
-`201` and a valid `data.api_key.token`, then immediately unset the bootstrap variable.
-Persist only the exchanged API key by piping it over standard input to
-`"$HOME/.railspress/bin/railspress-agent" token store` with the explicit
-manifest token path. Re-read it and verify `/prime`.
+Keep a bootstrap key only in transient `RAILSPRESS_BOOTSTRAP_TOKEN`. After the
+project trust check succeeds, pipe it on stdin to
+`"$HOME/.railspress/bin/railspress-agent" onboard --json`. The command exchanges
+once without redirects or retries, must persist only the API key, and verifies
+`/prime`. It refuses an existing credential; never add replacement flags or
+hand-roll exchange/storage when the stable command is available.
 
-If exchange succeeds but storage fails, do not exchange again. Retain the API
-key in the current process, report the storage error without the key, and retry
-only storage or have an administrator rotate the minted key.
+If onboarding reports an unknown exchange outcome or post-exchange storage
+failure, do not exchange again. Follow its token-free recovery details and have
+an administrator inspect or revoke the server-side key before issuing another.
 
 Canonical details live in `docs/project-configuration.md`,
 `docs/agent-protocol.md`, `docs/credentials.md`, and `docs/bootstrap.md` in the

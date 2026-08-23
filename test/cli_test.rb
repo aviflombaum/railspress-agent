@@ -8,15 +8,16 @@ require "timeout"
 require_relative "../lib/railspress_agent"
 
 class CliTest < Minitest::Test
-  def run_cli(arguments, home:)
+  def run_cli(arguments, home:, input: StringIO.new, http_client: nil)
     output = StringIO.new
     error = StringIO.new
     status = RailspressAgent::CLI.new(
       arguments,
       environment: sanitized_environment(home:),
-      input: StringIO.new,
+      input:,
       output:,
-      error:
+      error:,
+      http_client:
     ).run
     [status, output.string, error.string]
   end
@@ -168,5 +169,108 @@ class CliTest < Minitest::Test
       assert_mode 0o600, target
       assert_no_secret_output result
     end
+  end
+
+  def test_prime_json_uses_trusted_token_and_emits_validated_payload
+    with_isolated_home do |home|
+      project, context = trusted_project(home)
+      RailspressAgent::TokenStore.new(destination: context.canonical_token_path, home: context.home).write(api_token)
+      http = fixture_http
+
+      status, output, error = run_cli(["prime", "--json", "--start", project.to_s], home:, http_client: http)
+
+      assert_equal 0, status
+      assert_empty error
+      payload = JSON.parse(output)
+      assert_equal "ok", payload.fetch("status")
+      assert_equal "v1", payload.dig("data", "version")
+      assert_equal "https://blog.example.test/railspress/api/v1/posts", payload.dig("resolved_endpoints", "posts")
+    end
+  end
+
+  def test_prime_json_failure_is_one_object_without_duplicate_stderr
+    with_isolated_home do |home|
+      project = home.join("project").tap(&:mkpath)
+      write_manifest(project)
+      http = RailspressAgent::HttpClient.new(transport: ->(**) { flunk("network was used") })
+
+      status, output, error = run_cli(["prime", "--json", "--start", project.to_s], home:, http_client: http)
+
+      assert_equal 5, status
+      assert_empty error
+      assert_equal 1, output.lines.length
+      payload = JSON.parse(output)
+      assert_equal "error", payload.fetch("status")
+      assert_equal "untrusted", payload.fetch("code")
+    end
+  end
+
+  def test_onboard_json_exchanges_stores_and_verifies
+    with_isolated_home do |home|
+      project, context = trusted_project(home)
+      status, output, error = run_cli(
+        ["onboard", "--json", "--start", project.to_s],
+        home:,
+        input: StringIO.new("#{bootstrap_token}\n"),
+        http_client: fixture_http
+      )
+
+      assert_equal 0, status
+      assert_empty error
+      payload = JSON.parse(output)
+      assert_equal true, payload.fetch("stored")
+      assert_equal "v1", payload.dig("prime", "version")
+      assert_secret_equal api_token, Pathname(context.canonical_token_path).read.strip
+      assert_mode 0o600, context.canonical_token_path
+    end
+  end
+
+  def test_onboard_json_partial_failure_has_all_milestones
+    with_isolated_home do |home|
+      project, = trusted_project(home)
+      calls = 0
+      http = RailspressAgent::HttpClient.new(transport: lambda do |**|
+        calls += 1
+        raise Net::ReadTimeout
+      end)
+      status, output, error = run_cli(
+        ["onboard", "--json", "--start", project.to_s],
+        home:,
+        input: StringIO.new(bootstrap_token),
+        http_client: http
+      )
+
+      assert_equal 11, status
+      assert_equal 1, calls
+      assert_empty error
+      payload = JSON.parse(output)
+      assert_equal "exchange_outcome_unknown", payload.fetch("code")
+      assert_equal %w[exchange_succeeded prime_verified request_started stored], payload.fetch("milestones").keys.sort
+      assert_equal true, payload.dig("milestones", "request_started")
+      assert_equal false, payload.dig("milestones", "stored")
+    end
+  end
+
+  private
+
+  def trusted_project(home)
+    project = home.join("project").tap(&:mkpath)
+    write_manifest(project)
+    environment = sanitized_environment(home:)
+    validation = RailspressAgent::ProjectConfig.validate(project.to_s, environment:)
+    result = RailspressAgent::ProjectConfig.trust(validation)
+    assert_equal 0, result.exit_status
+    [project, result.context]
+  end
+
+  def fixture_http
+    RailspressAgent::HttpClient.new(transport: lambda do |method:, **|
+      if method == :post
+        body = ROOT.join("test/fixtures/api/bootstrap_exchange_201.json").read.sub("__RUNTIME_API_TOKEN__", api_token)
+        { status: 201, content_type: "application/json", body: }
+      else
+        { status: 200, content_type: "application/json", body: JSON.generate(parse_json_fixture("prime_minimal_v1.json")) }
+      end
+    end)
   end
 end

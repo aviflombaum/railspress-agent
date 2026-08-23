@@ -21,9 +21,11 @@ values and obtain explicit approval before running
 On a mismatch, stop; never automatically invoke `--replace`. A changed binding
 may be approved and replaced only through a separate explicit user decision.
 
-Only after the trust check succeeds, read the manifest's site-scoped token file as data into the transient
-`RAILSPRESS_TOKEN` variable. Keep all API and bootstrap tokens outside the
-repository and out of logs, command arguments, and responses.
+Only after the trust check succeeds, use `railspress-agent prime --json` to
+read and validate the manifest's site-scoped token through the CLI. Keep all
+API and bootstrap tokens outside the repository and out of logs, command
+arguments, and responses. The manual `RAILSPRESS_TOKEN` protocol remains a
+fallback for clients without the stable command.
 
 Require HTTPS except for an explicit loopback development host. Disable
 automatic redirects on every authenticated request. A redirect is an
@@ -33,6 +35,13 @@ to its target, including a same-origin target.
 ## 2. Prime Before Writing
 
 Before creating, updating, importing, publishing, or deleting, call:
+
+```sh
+"$HOME/.railspress/bin/railspress-agent" prime --start DIR --json
+```
+
+This is the preferred operation. It implements the authenticated request below
+and returns validated server data plus same-origin resolved endpoints:
 
 ```text
 GET ${api_base}/prime

@@ -109,6 +109,22 @@ railspress-agent config trust --start /path/to/project
 Never automate `--replace`. Review changed host, API base, and token path
 values before replacing a binding.
 
+For first-time setup, pipe the one-time bootstrap key to the onboarding command:
+
+```sh
+printf '%s\n' "$RAILSPRESS_BOOTSTRAP_TOKEN" \
+  | railspress-agent onboard --start /path/to/project --json
+```
+
+The command accepts the bootstrap key only on stdin, refuses to replace an
+existing site credential, stores only the exchanged API key, and verifies the
+engine through `/prime`. Returning sessions can verify configuration,
+credential, and API compatibility with:
+
+```sh
+railspress-agent prime --start /path/to/project --json
+```
+
 ## Configuration Model
 
 RailsPress separates commit-safe configuration, trust, and credentials:
@@ -121,7 +137,8 @@ The manifest and installed skill never contain bearer or bootstrap tokens.
 See [Project configuration](docs/project-configuration.md) and
 [Credentials](docs/credentials.md).
 
-Agents call `/prime` before writes and use its mount-aware endpoint paths.
+Agents run `railspress-agent prime --json` before writes and use its
+mount-aware endpoint paths.
 Drafts remain the default. Publishing and deletion always require explicit
 authority. See the canonical [Agent protocol](docs/agent-protocol.md).
 
@@ -208,7 +225,7 @@ publisher provenance for immutable release assets. See
 - `docs/bootstrap.md` defines one-time bootstrap exchange.
 - `adapters/codex/railspress/SKILL.md` provides the generic Codex skill.
 - `adapters/claude/railspress/SKILL.md` provides the generic Claude skill.
-- `bin/railspress-agent` provides the stable lifecycle command.
+- `bin/railspress-agent` provides stable lifecycle, onboarding, and API-prime commands.
 - `scripts/store-token` stores a site-scoped API token atomically.
 - `scripts/check-project-config` retains the configuration compatibility entrypoint.
 - `scripts/trust-project-config` retains the trust compatibility entrypoint.
