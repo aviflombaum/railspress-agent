@@ -279,7 +279,16 @@ jobs:
           gh release edit "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" \
             --draft=false
-          gh release verify "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
+          for attempt in {1..12}; do
+            if gh release verify "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 12 ]; then
+              echo "::error::immutable release attestation did not propagate within 60 seconds"
+              exit 1
+            fi
+            sleep 5
+          done
 
   deploy-installer:
     needs: publish
