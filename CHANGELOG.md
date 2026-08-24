@@ -3,7 +3,7 @@
 All notable RailsPress Agent changes are documented here. Releases follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.3.0 - 2026-08-24
 
 - Add `railspress-agent connect` to compose first-use trust approval,
   bootstrap exchange, secure API-key storage, and `/prime` verification.
@@ -13,6 +13,8 @@ All notable RailsPress Agent changes are documented here. Releases follow
   manual/no-CLI fallback protocol.
 - Simplify the recommended public installer command while retaining the
   inspect-first and pinned installation options.
+- Keep unattended CLI and subprocess tests isolated from the developer's
+  controlling terminal while retaining explicit PTY coverage for prompts.
 
 ## 0.2.3 - 2026-08-22
 
