@@ -49,9 +49,12 @@ or bootstrap onboarding.
    check capability flags before optional operations.
 8. Draft by default and require explicit authority for publishing or deletes.
 
-For first-time setup, pipe the transient bootstrap key on stdin to
-`"$HOME/.railspress/bin/railspress-agent" onboard --json`. The command is
-first-time-only and must not replace an existing token file.
+For normal first-time setup, pipe the transient bootstrap key on stdin to
+`"$HOME/.railspress/bin/railspress-agent" connect --json`. The command shows
+the normalized connection and requests explicit trust approval when needed,
+then performs the first-time-only exchange. In headless automation, establish
+trust separately and use the lower-level `onboard --json` command. Neither
+flow may replace changed trust or an existing token file.
 
 When a manifest is absent, ask for the Rails app location first. If that app
 also lacks `RAILSPRESS.md`, use non-secret Rails configuration and admin-generated

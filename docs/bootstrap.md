@@ -32,7 +32,18 @@ bootstrap `Authorization` header must never be forwarded to its target.
 
 ## One-Time Exchange
 
-The preferred flow is the stable first-time-only command:
+The preferred first-time flow composes trust approval and onboarding:
+
+```sh
+printf '%s\n' "$RAILSPRESS_BOOTSTRAP_TOKEN" \
+  | "$HOME/.railspress/bin/railspress-agent" connect --start /path/to/project --json
+```
+
+`connect` displays the normalized project connection on the controlling
+terminal and asks for explicit approval when trust is missing. It never
+replaces a changed trust binding or an existing API credential.
+
+For an already trusted project, the lower-level command remains available:
 
 ```sh
 printf '%s\n' "$RAILSPRESS_BOOTSTRAP_TOKEN" \

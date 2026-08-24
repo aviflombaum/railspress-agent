@@ -96,11 +96,17 @@ interception or configuration failure; never follow it or forward
 ## Bootstrap Onboarding
 
 Keep a bootstrap key only in transient `RAILSPRESS_BOOTSTRAP_TOKEN`. After the
-project trust check succeeds, pipe it on stdin to
-`"$HOME/.railspress/bin/railspress-agent" onboard --json`. The command exchanges
+manifest is present, prefer piping it on stdin to
+`"$HOME/.railspress/bin/railspress-agent" connect --json`. On first use the
+command displays the normalized host, API base, and token path on the
+controlling terminal and asks for explicit trust approval. It then exchanges
 once without redirects or retries, must persist only the API key, and verifies
-`/prime`. It refuses an existing credential; never add replacement flags or
-hand-roll exchange/storage when the stable command is available.
+`/prime`. It refuses trust mismatches and existing credentials.
+
+In headless automation, show the values and obtain approval before running
+`config trust`, then use the lower-level
+`"$HOME/.railspress/bin/railspress-agent" onboard --json` command. Never add
+replacement flags or hand-roll exchange/storage when the stable command is available.
 
 If onboarding reports `exchange_outcome_unknown`, do not exchange again; have
 an administrator inspect or revoke any server-side key before issuing another.

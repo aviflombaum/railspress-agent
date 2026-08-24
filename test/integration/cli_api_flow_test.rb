@@ -9,11 +9,11 @@ require "timeout"
 class CliApiFlowTest < Minitest::Test
   COMMAND = ROOT.join("bin/railspress-agent").freeze
 
-  def test_source_cli_process_onboards_and_primes_over_loopback
+  def test_source_cli_process_connects_and_primes_over_loopback
     assert_cli_flow(COMMAND)
   end
 
-  def test_packaged_cli_process_onboards_and_primes_over_loopback
+  def test_packaged_cli_process_connects_and_primes_over_loopback
     Dir.mktmpdir("railspress-packaged-flow-") do |temporary|
       output = Pathname(temporary).join("release")
       result = RailspressAgent::Archive.build(
@@ -55,13 +55,14 @@ class CliApiFlowTest < Minitest::Test
       trust = run_command(RbConfig.ruby, command, "config", "trust", "--start", project, home:)
       assert trust.success?, trust.stderr
 
-      onboard = run_command(
-        RbConfig.ruby, command, "onboard", "--json", "--start", project,
+      connect = run_command(
+        RbConfig.ruby, command, "connect", "--json", "--start", project,
         home:, stdin: "#{bootstrap_token}\n"
       )
-      assert onboard.success?, onboard.stderr
-      assert_no_secret_output onboard
-      assert_equal "ok", JSON.parse(onboard.stdout).fetch("status")
+      assert connect.success?, connect.stderr
+      assert_no_secret_output connect
+      assert_equal "ok", JSON.parse(connect.stdout).fetch("status")
+      assert_equal "unchanged", JSON.parse(connect.stdout).fetch("trust")
 
       prime = run_command(RbConfig.ruby, command, "prime", "--json", "--start", project, home:)
       assert prime.success?, prime.stderr

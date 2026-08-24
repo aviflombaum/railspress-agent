@@ -11,11 +11,11 @@ RailsPress Agent supports macOS and Linux. The first release requires Ruby
 3.3 or newer, curl 8.4 or newer, and `tar`. Installed commands need only Ruby's standard
 library. Bundler is not required after installation.
 
-Install the latest stable release:
+Install the latest stable release. The installer checks Ruby, curl, tar,
+platform support, and release integrity itself:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -fsS \
-  https://agent.railspress.org/install.sh | sh
+curl -fsSL https://agent.railspress.org/install.sh | sh
 ```
 
 Prefer reviewing remote scripts first? Download and inspect the installer:
@@ -83,7 +83,11 @@ verification, rollback, and uninstall behavior.
 
 ## Quick Start
 
-Check the installation:
+The default installer activates the RailsPress skill for every detected Codex
+or Claude runtime. The CLI manages setup and credentials; the installed skill
+teaches the coding agent how to publish through the RailsPress API.
+
+Check the installation when diagnosing setup:
 
 ```sh
 railspress-agent version
@@ -94,32 +98,22 @@ railspress-agent doctor
 Copy [the manifest template](templates/RAILSPRESS.md) into your publishing
 project. Fill its values from RailsPress admin instructions.
 
-Validate the project configuration:
-
-```sh
-railspress-agent config check --start /path/to/project
-```
-
-First use requires explicit approval before creating a local trust binding:
-
-```sh
-railspress-agent config trust --start /path/to/project
-```
-
-Never automate `--replace`. Review changed host, API base, and token path
-values before replacing a binding.
-
-For first-time setup, pipe the one-time bootstrap key to the onboarding command:
+For first-time setup, run the high-level connection command from the publishing
+project. It displays the manifest's normalized connection values, asks for
+explicit local trust approval when needed, exchanges the one-time Agent Setup
+Key from stdin, stores only the resulting API key, and verifies `/prime`:
 
 ```sh
 printf '%s\n' "$RAILSPRESS_BOOTSTRAP_TOKEN" \
-  | railspress-agent onboard --start /path/to/project --json
+  | railspress-agent connect --start /path/to/project --json
 ```
 
-The command accepts the bootstrap key only on stdin, refuses to replace an
-existing site credential, stores only the exchanged API key, and verifies the
-engine through `/prime`. Returning sessions can verify configuration,
-credential, and API compatibility with:
+Trust mismatches and existing credentials are never replaced. The lower-level
+`config check`, `config trust`, and `onboard` commands remain available for
+automation and diagnosis. Never automate `config trust --replace`; approve a
+changed host, API base, and token path separately.
+
+Returning sessions can verify configuration, credential, and API compatibility with:
 
 ```sh
 railspress-agent prime --start /path/to/project --json
@@ -141,6 +135,11 @@ Agents run `railspress-agent prime --json` before writes and use its
 mount-aware endpoint paths.
 Drafts remain the default. Publishing and deletion always require explicit
 authority. See the canonical [Agent protocol](docs/agent-protocol.md).
+
+The CLI currently owns installation, trust, onboarding, credential storage,
+and capability discovery. Content CRUD, media, imports, and taxonomies remain
+skill-driven HTTP API operations after a successful `prime`. Clients that
+cannot install the CLI can use the [manual/no-CLI protocol](docs/manual-no-cli.md).
 
 ## Lifecycle
 
@@ -220,10 +219,11 @@ publisher provenance for immutable release assets. See
 
 - `AGENTS.md` provides vendor-neutral RailsPress instructions.
 - `docs/agent-protocol.md` defines the API workflow.
-- `docs/cli-api.md` defines stable `prime`/`onboard` JSON, error, and recovery contracts.
+- `docs/cli-api.md` defines stable `connect`/`prime`/`onboard` JSON, error, and recovery contracts.
 - `docs/project-configuration.md` defines `RAILSPRESS.md` discovery and trust.
 - `docs/credentials.md` defines credential storage and permissions.
 - `docs/bootstrap.md` defines one-time bootstrap exchange.
+- `docs/manual-no-cli.md` collects the advanced agent protocol when the CLI cannot be installed.
 - [`CHANGELOG.md`](CHANGELOG.md) records release-level changes.
 - `adapters/codex/railspress/SKILL.md` provides the generic Codex skill.
 - `adapters/claude/railspress/SKILL.md` provides the generic Claude skill.

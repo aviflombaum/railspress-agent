@@ -23,6 +23,7 @@ module RailspressAgent
         uninstall [codex|claude|all] [--dry-run]
         config check [--start DIR]
         config trust [--start DIR] [--replace]
+        connect [--start DIR] [--json]
         prime [--start DIR] [--json]
         onboard [--start DIR] [--json]
         token store TOKEN_FILE
@@ -38,13 +39,25 @@ module RailspressAgent
         --start DIR  Start nearest-manifest discovery from DIR (default: current directory).
         --json       Emit exactly one token-free JSON object for success or failure.
       TEXT
-      "onboard" => <<~TEXT
+      "onboard" => <<~TEXT,
         Usage: railspress-agent onboard [--start DIR] [--json]
 
         Exchange one bootstrap token read from stdin, store the returned API key
         without replacing an existing credential, and verify it through /prime.
         Never retry automatically after exchange_outcome_unknown; inspect or revoke
         the server-side key and create a new bootstrap key.
+
+        --start DIR  Start nearest-manifest discovery from DIR (default: current directory).
+        --json       Emit one token-free JSON object with onboarding milestones.
+      TEXT
+      "connect" => <<~TEXT,
+        Usage: railspress-agent connect [--start DIR] [--json]
+
+        Connect a project for first-time use. Validate its RAILSPRESS.md and ask
+        for explicit local trust approval when needed. Read one Agent Setup Key
+        from stdin, store only the exchanged API key, and verify /prime.
+
+        Trust mismatches and existing credentials are never replaced.
 
         --start DIR  Start nearest-manifest discovery from DIR (default: current directory).
         --json       Emit one token-free JSON object with onboarding milestones.
@@ -60,6 +73,7 @@ module RailspressAgent
       @paths = Paths.new(environment:)
       @lifecycle = Lifecycle.new(paths: @paths, environment:, output:)
       @install_setup = InstallSetup.new(paths: @paths, environment:, output:, terminal:)
+      @terminal = terminal
       @http_client = http_client || HttpClient.new
     end
 
@@ -75,6 +89,7 @@ module RailspressAgent
       when "rollback" then rollback
       when "uninstall" then uninstall
       when "config" then config
+      when "connect" then connect
       when "prime" then prime
       when "onboard" then onboard
       when "token" then token
@@ -126,6 +141,7 @@ module RailspressAgent
         @lifecycle.install_adapters(selection, dry_run: options[:dry_run])
       end
       @install_setup.finish(action, dry_run: options[:dry_run])
+      print_install_summary unless options[:dry_run]
     end
 
     def migrate_source
@@ -152,6 +168,17 @@ module RailspressAgent
         @output.puts "Install mode: #{payload.fetch("mode")}"
         @output.puts "Active release: #{payload["active"] || "none"}"
         @output.puts "Command shim: #{payload.fetch("shim")}"
+        if payload.fetch("adapters").empty?
+          @output.puts "Coding-agent skills: none installed"
+        else
+          payload.fetch("adapters").each do |runtime, details|
+            @output.puts "#{runtime.capitalize} skill: #{details.fetch("status")} (#{details.fetch("target")})"
+          end
+        end
+        if payload["project"]
+          project_status = payload.fetch("project").fetch(:status, payload.fetch("project")["status"])
+          @output.puts "Project connection: #{project_status}"
+        end
         payload.fetch("issues").each { |issue| @output.puts "Issue: #{issue}" }
       end
       raise Error.new("doctor found #{payload.fetch("issues").length} issue(s)", exit_status: 7, code: "doctor_broken") unless payload["status"] == "ok"
@@ -234,27 +261,39 @@ module RailspressAgent
       end
     end
 
+    def connect
+      json = @arguments.include?("--json")
+      present_api_command(json:, milestones: true) do
+        options = api_options!("connect")
+        connection = ProjectConnection.new(
+          start: options[:start],
+          environment: @environment,
+          terminal: @terminal
+        ).call
+        result = onboard_context(connection.context)
+        if options[:json]
+          @output.puts JSON.generate(OutputSanitizer.serialize(onboarding_payload(connection.context, result).merge(
+            "trust" => connection.trust_action
+          )))
+        else
+          @output.puts "RailsPress project connected."
+          @output.puts "Project: #{connection.context.manifest_path}"
+          @output.puts "Host: #{connection.context.canonical_host}"
+          @output.puts "Trust: #{connection.trust_action}"
+          @output.puts "API token stored securely."
+          @output.puts "Prime: RailsPress API #{result.prime_response.version}"
+        end
+      end
+    end
+
     def onboard
       json = @arguments.include?("--json")
       present_api_command(json:, milestones: true) do
         options = api_options!("onboard")
         context = trusted_context(options[:start])
-        store = TokenStore.new(destination: context.canonical_token_path, home: context.home)
-        reader = CredentialReader.new(context:)
-        prime_client = PrimeClient.new(context:, http: @http_client)
-        result = Onboarding.new(
-          context:, input: @input, token_store: store, credential_reader: reader,
-          http: @http_client, prime_client:
-        ).call
+        result = onboard_context(context)
         if options[:json]
-          payload = {
-            "status" => "ok", "manifest_path" => context.manifest_path,
-            "host" => context.canonical_host, "api_base" => context.canonical_api_base,
-            "stored" => true, "prime" => { "version" => result.prime_response.version }
-          }
-          key_status = result.prime_response.key&.fetch("status", nil)
-          payload["prime"]["key_status"] = key_status if key_status
-          @output.puts JSON.generate(OutputSanitizer.serialize(payload))
+          @output.puts JSON.generate(OutputSanitizer.serialize(onboarding_payload(context, result)))
         else
           @output.puts "RailsPress onboarding completed."
           @output.puts "Project: #{context.manifest_path}"
@@ -264,6 +303,27 @@ module RailspressAgent
           @output.puts "Prime: RailsPress API #{result.prime_response.version}#{suffix ? " (key #{suffix})" : ""}"
         end
       end
+    end
+
+    def onboard_context(context)
+      store = TokenStore.new(destination: context.canonical_token_path, home: context.home)
+      reader = CredentialReader.new(context:)
+      prime_client = PrimeClient.new(context:, http: @http_client)
+      Onboarding.new(
+        context:, input: @input, token_store: store, credential_reader: reader,
+        http: @http_client, prime_client:
+      ).call
+    end
+
+    def onboarding_payload(context, result)
+      payload = {
+        "status" => "ok", "manifest_path" => context.manifest_path,
+        "host" => context.canonical_host, "api_base" => context.canonical_api_base,
+        "stored" => true, "prime" => { "version" => result.prime_response.version }
+      }
+      key_status = result.prime_response.key&.fetch("status", nil)
+      payload["prime"]["key_status"] = key_status if key_status
+      payload
     end
 
     def token
@@ -389,6 +449,19 @@ module RailspressAgent
       action = @install_setup.prepare(**install_setup_arguments(options), dry_run: options[:dry_run])
       @lifecycle.install_archive(archive:, version: options[:version], sha256: options[:sha256], selection: options[:selection], dry_run: options[:dry_run])
       @install_setup.finish(action, dry_run: options[:dry_run])
+      print_install_summary unless options[:dry_run]
+    end
+
+    def print_install_summary
+      payload = @lifecycle.doctor
+      installed = payload.fetch("adapters").select { |_runtime, details| details.fetch("status") == "ok" }.keys
+      @output.puts "RailsPress CLI: #{@paths.shim}"
+      if installed.empty?
+        @output.puts "Coding-agent skills: none detected; install one later with railspress-agent install codex|claude|all"
+      else
+        @output.puts "Coding-agent skills: #{installed.map(&:capitalize).join(", ")}"
+      end
+      @output.puts "Next: run railspress-agent connect from your publishing project."
     end
 
     def install_setup_defaults

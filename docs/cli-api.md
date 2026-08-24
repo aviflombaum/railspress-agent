@@ -6,6 +6,43 @@ stdin or the trusted manifest's managed token path; they never accept a token
 argument, follow an authenticated redirect, retry automatically, or print a
 credential.
 
+## `connect`
+
+```text
+printf '%s\n' "$RAILSPRESS_BOOTSTRAP_TOKEN" \
+  | railspress-agent connect [--start DIR] [--json]
+```
+
+`connect` is the preferred first-time command. It discovers and validates an
+existing engine-generated `RAILSPRESS.md`. When the project has no trust
+binding, it displays the normalized host, API base, and token path on the
+controlling terminal and asks for explicit approval. It then delegates the
+one-time exchange, no-replace token storage, and `/prime` verification to the
+same components used by `onboard`.
+
+Standard input is reserved for the Agent Setup Key; trust confirmation is read
+from the controlling terminal. A trust mismatch is never replaced by
+`connect`, and an existing token destination is never overwritten. In a
+headless environment, establish first-use trust separately with `config trust`
+after reviewing its values, then run `connect` or the lower-level `onboard`.
+
+Successful JSON extends the token-free onboarding envelope with the trust
+action:
+
+```json
+{
+  "status": "ok",
+  "manifest_path": "/project/RAILSPRESS.md",
+  "host": "https://blog.example.com",
+  "api_base": "https://blog.example.com/railspress/api/v1",
+  "stored": true,
+  "prime": { "version": "v1", "key_status": "active" },
+  "trust": "created"
+}
+```
+
+`onboard` remains the lower-level command for an already trusted project.
+
 ## `prime`
 
 ```text
@@ -100,7 +137,7 @@ Milestones describe confirmed observations, not guesses:
 | 2 | `invalid_response` | Invalid local/server structure outside a confirmed exchange; diagnose configuration/server output. |
 | 3 | `unsafe_token_path` | Ownership, symlink, type, link-count, or containment check failed; repair safely before retrying. |
 | 4 | `token_write_failed` | Local storage failed. Use milestones to determine whether a final token exists. |
-| 5 | `untrusted` / `token_exists` | Review and establish trust, or stop because first-time onboarding will not overwrite a credential. |
+| 5 | `untrusted` / `approval_required` / `approval_declined` / `token_exists` | Review and establish trust in a terminal, or stop because first-time onboarding will not overwrite a credential. |
 | 6 | `trust_mismatch` | Host/API/token binding changed; inspect it and approve replacement separately. |
 | 8 | `bootstrap_rejected` / `api_error` | A definite API rejection occurred; correct it or request a new bootstrap key. |
 | 9 | `incompatible_api` | Server major/baseline is incompatible; stop writes. |

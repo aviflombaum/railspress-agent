@@ -19,7 +19,7 @@ class LiveEngineFlowTest < Minitest::Test
     @agent_command = configured_agent_command
   end
 
-  def test_real_cli_bootstrap_exchange_persistence_and_prime
+  def test_real_cli_connect_persistence_and_prime
     with_isolated_home do |home|
       Dir.mktmpdir("railspress-live-engine-") do |runtime_directory|
         runtime = Pathname(runtime_directory)
@@ -53,14 +53,15 @@ class LiveEngineFlowTest < Minitest::Test
         assert trust.success?, trust.stderr
 
         bootstrap_token = bootstrap_file.binread.chomp
-        onboard = run_command(
-          *@agent_command, "onboard", "--json", "--start", project,
+        connect = run_command(
+          *@agent_command, "connect", "--json", "--start", project,
           home:, stdin: "#{bootstrap_token}\n"
         )
         bootstrap_token = nil
-        assert_no_secret_output(onboard)
-        assert onboard.success?, "live onboard failed: #{onboard.stderr}"
-        assert_equal "ok", JSON.parse(onboard.stdout).fetch("status")
+        assert_no_secret_output(connect)
+        assert connect.success?, "live connect failed: #{connect.stderr}"
+        assert_equal "ok", JSON.parse(connect.stdout).fetch("status")
+        assert_equal "unchanged", JSON.parse(connect.stdout).fetch("trust")
 
         prime = run_command(*@agent_command, "prime", "--json", "--start", project, home:)
         assert_no_secret_output(prime)

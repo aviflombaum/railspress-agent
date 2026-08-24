@@ -3,6 +3,17 @@
 All notable RailsPress Agent changes are documented here. Releases follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Add `railspress-agent connect` to compose first-use trust approval,
+  bootstrap exchange, secure API-key storage, and `/prime` verification.
+- Report installed Codex/Claude skills and the next connection action after
+  installation, and include adapter/project state in human `doctor` output.
+- Clarify the CLI-versus-skill ownership boundary and add a consolidated
+  manual/no-CLI fallback protocol.
+- Simplify the recommended public installer command while retaining the
+  inspect-first and pinned installation options.
+
 ## 0.2.3 - 2026-08-22
 
 - Install Ubuntu 24.04's `libvips42t64` runtime before RailsPress Engine live

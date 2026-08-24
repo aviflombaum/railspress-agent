@@ -20,8 +20,7 @@ supported by this release. Bundler and Git are not packaged runtime requirements
 Install the latest published stable release:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -fsS \
-  https://agent.railspress.org/install.sh | sh
+curl -fsSL https://agent.railspress.org/install.sh | sh
 ```
 
 The installer automatically enables guided setup when it can open a controlling
@@ -31,7 +30,8 @@ supported runtime, or installs the core command and prints follow-up adapter
 commands when no runtime is detected.
 
 A failed pipeline can sometimes report only the final shell's status. Use the
-inspect-first form for the clearest download and execution boundary:
+inspect-first form for the clearest download and execution boundary and when
+your security policy requires reviewing remote scripts before execution:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsS \

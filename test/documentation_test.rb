@@ -33,6 +33,7 @@ class DocumentationTest < Minitest::Test
       "docs/project-configuration.md",
       "docs/credentials.md",
       "docs/bootstrap.md",
+      "docs/manual-no-cli.md",
       "adapters/codex/railspress/SKILL.md",
       "adapters/claude/railspress/SKILL.md",
       "scripts/store-token",
@@ -41,6 +42,21 @@ class DocumentationTest < Minitest::Test
     ]
 
     required.each { |path| assert_includes readme, path, "README inventory is missing #{path}" }
+  end
+
+  def test_recommended_setup_and_execution_boundary_are_documented
+    readme = ROOT.join("README.md").read
+    cli_api = ROOT.join("docs", "cli-api.md").read
+    manual = ROOT.join("docs", "manual-no-cli.md").read
+
+    assert_includes readme, "curl -fsSL https://agent.railspress.org/install.sh | sh"
+    assert_includes readme, "railspress-agent connect"
+    assert_match(/CLI manages setup and credentials/i, readme)
+    assert_match(/skill.*publish/im, readme)
+    assert_includes cli_api, "## `connect`"
+    assert_match(/never replace/i, cli_api)
+    assert_match(/No CLI/i, manual)
+    assert_match(/Do not retry/i, manual)
   end
 
   def test_manifest_template_is_configuration_only
