@@ -15,7 +15,7 @@ class CliTest < Minitest::Test
     def gets(*) = answer
   end
 
-  def run_cli(arguments, home:, input: StringIO.new, http_client: nil, terminal: :auto)
+  def run_cli(arguments, home:, input: StringIO.new, http_client: nil, terminal: nil)
     output = StringIO.new
     error = StringIO.new
     status = RailspressAgent::CLI.new(

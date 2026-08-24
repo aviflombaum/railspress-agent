@@ -43,8 +43,12 @@ module RailsPressTestSupport
   end
 
   def run_command(*command, home:, stdin: "", env: {}, chdir: ROOT)
+    # Subprocess tests are unattended unless a test explicitly opts back into
+    # interactive behavior. Otherwise an installer can discover the
+    # developer's controlling terminal through /dev/tty and block the suite.
+    command_environment = {"CI" => "true"}.merge(env)
     stdout, stderr, status = Open3.capture3(
-      sanitized_environment(home:, extra: env),
+      sanitized_environment(home:, extra: command_environment),
       *command.map(&:to_s),
       stdin_data: stdin,
       chdir: chdir.to_s
