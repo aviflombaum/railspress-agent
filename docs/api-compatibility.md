@@ -1,10 +1,10 @@
 # RailsPress API Compatibility
 
-This agent kit was audited on 2026-08-21 against the neighboring RailsPress
+This agent kit was audited on 2026-09-02 against the neighboring RailsPress
 engine source:
 
-- RailsPress version: `1.4.5`
-- engine commit: `fb637571bd3a17d937c229d4ffa6fe752b92cc98`
+- RailsPress version: `1.5.0`
+- engine commit: `e4d16fd52d04aba5b14763d83d60aeb99fc567c7`
 - API major: `v1`
 
 ## Minimum v1 Baseline
